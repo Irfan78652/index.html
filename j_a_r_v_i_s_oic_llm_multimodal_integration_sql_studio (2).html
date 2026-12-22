@@ -1,0 +1,3335 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b14" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>J.A.R.V.I.S. OIC-LLM // Multimodal Integration &amp; SQL Assistant</title>
+
+  <!-- Fonts: Inter, Space Grotesk, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Space Grotesk', 'Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Universal Client-Side File Parsers: JSZip (.zip / .iar) & SheetJS (.xlsx / .csv) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+  <style>
+    :root {
+      --bg-app: #070b14;
+      --bg-sidebar: #0b1120;
+      --bg-surface: rgba(15, 23, 42, 0.72);
+      --border-subtle: rgba(148, 163, 184, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      height: 100dvh;
+      background-color: var(--bg-app);
+      color: #e2e8f0;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Subtle Ambient Deep-Space Canvas Behind the LLM Workspace */
+    #space-bg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.92;
+    }
+
+    /* Compact-to-Expand Tony Stark Arc Core Intro Overlay */
+    #intro-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(4, 12, 26, 0.25) 0%, rgba(2, 5, 12, 0.85) 75%);
+      transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1), transform 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #intro-overlay.expanding {
+      opacity: 0;
+      transform: scale(1.22);
+      pointer-events: none;
+    }
+
+    .stark-core-btn {
+      position: relative;
+      border: none;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
+      filter: drop-shadow(0 0 36px rgba(245, 158, 11, 0.65));
+    }
+    .stark-core-btn:hover {
+      transform: scale(1.04);
+      filter: drop-shadow(0 0 56px rgba(251, 191, 36, 0.92));
+    }
+    .stark-core-btn:active {
+      transform: scale(0.97);
+    }
+    #intro-overlay.expanding {
+      opacity: 0;
+      transform: scale(1.22);
+      pointer-events: none;
+    }
+
+    .stark-core-btn {
+      position: relative;
+      width: 210px;
+      height: 210px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      background: radial-gradient(circle at center, rgba(14, 165, 233, 0.22) 0%, rgba(2, 6, 23, 0.05) 70%);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
+      filter: drop-shadow(0 0 28px rgba(56, 189, 248, 0.65)) drop-shadow(0 0 68px rgba(14, 165, 233, 0.35));
+    }
+    .stark-core-btn:hover {
+      transform: scale(1.07);
+      filter: drop-shadow(0 0 42px rgba(125, 211, 252, 0.95)) drop-shadow(0 0 90px rgba(56, 189, 248, 0.55));
+    }
+    .stark-core-btn:active {
+      transform: scale(0.95);
+    }
+    .stark-core-pulse {
+      animation: reactorPulse 2.8s ease-in-out infinite;
+      transform-origin: center;
+    }
+    @keyframes reactorPulse {
+      0%, 100% { opacity: 0.88; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.03); }
+    }
+    .stark-ring-spin {
+      animation: starkSpin 18s linear infinite;
+      transform-origin: center;
+    }
+    .stark-ring-spin-rev {
+      animation: starkSpinRev 12s linear infinite;
+      transform-origin: center;
+    }
+    .stark-ring-spin-rev {
+      animation: starkSpinRev 11s linear infinite;
+      transform-origin: center;
+    }
+    @keyframes starkSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes starkSpinRev { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+
+    /* Cyan Shockwave Expansion Ring */
+    #shockwave-ring {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: 140px;
+      height: 140px;
+      margin-left: -70px;
+      margin-top: -70px;
+      border-radius: 9999px;
+      border: 3px solid rgba(56, 189, 248, 0.95);
+      box-shadow: 0 0 40px rgba(56, 189, 248, 0.8), inset 0 0 30px rgba(56, 189, 248, 0.5);
+      z-index: 65;
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(0.4);
+    }
+    #shockwave-ring.fire {
+      animation: shockwaveExpand 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes shockwaveExpand {
+      0% { opacity: 0.95; transform: scale(0.4); border-width: 4px; }
+      65% { opacity: 0.55; }
+      100% { opacity: 0; transform: scale(16); border-width: 1px; }
+    }
+
+    /* Synchronized Cinematic Voice Subtitle Flash */
+    #welcome-subtitle {
+      position: fixed;
+      inset: 0;
+      z-index: 55;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.6s ease;
+    }
+    #welcome-subtitle.visible {
+      opacity: 1;
+    }
+    .cinematic-title {
+      letter-spacing: 0.38em;
+      text-shadow: 0 0 24px rgba(56, 189, 248, 0.85), 0 0 60px rgba(56, 189, 248, 0.45);
+    }
+
+    /* Workspace Reveal Animation */
+    #app-shell {
+      transition: opacity 0.85s ease, transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #app-shell.shell-hidden {
+      opacity: 0;
+      transform: scale(0.96);
+      pointer-events: none;
+    }
+
+    /* Slim Scrollbars */
+    .slim-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .slim-scroll::-webkit-scrollbar-track { background: transparent; }
+    .slim-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.24); border-radius: 99px; }
+    .slim-scroll::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.45); }
+
+    /* ChatGPT / Claude-Style Markdown Typography */
+    .llm-md h1 { font-family: 'Space Grotesk', sans-serif; font-size: 1.25rem; font-weight: 700; color: #f8fafc; margin: 1rem 0 0.5rem; }
+    .llm-md h2 { font-family: 'Space Grotesk', sans-serif; font-size: 1.08rem; font-weight: 700; color: #f1f5f9; margin: 0.9rem 0 0.45rem; }
+    .llm-md h3 { font-family: 'Space Grotesk', sans-serif; font-size: 0.95rem; font-weight: 600; color: #7dd3fc; margin: 0.75rem 0 0.35rem; }
+    .llm-md p { margin: 0 0 0.65rem; line-height: 1.68; color: #e2e8f0; }
+    .llm-md p:last-child { margin-bottom: 0; }
+    .llm-md ul, .llm-md ol { margin: 0.45rem 0 0.75rem 1.25rem; }
+    .llm-md ul { list-style-type: disc; }
+    .llm-md ol { list-style-type: decimal; }
+    .llm-md li { margin-bottom: 0.3rem; line-height: 1.62; color: #cbd5e1; }
+    .llm-md blockquote {
+      border-left: 3px solid #38bdf8;
+      padding: 0.35rem 0.85rem;
+      margin: 0.65rem 0;
+      background: rgba(56, 189, 248, 0.08);
+      border-radius: 0 0.5rem 0.5rem 0;
+      color: #bae6fd;
+    }
+    .llm-md code.inline-code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82em;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      color: #bae6fd;
+      padding: 0.1rem 0.38rem;
+      border-radius: 0.375rem;
+    }
+    .llm-md table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.75rem 0;
+      font-size: 0.8rem;
+      overflow: hidden;
+      border-radius: 0.5rem;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    .llm-md th, .llm-md td {
+      padding: 0.5rem 0.75rem;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      text-align: left;
+    }
+    .llm-md th {
+      background: rgba(15, 23, 42, 0.9);
+      color: #7dd3fc;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+    }
+
+    /* Streaming Typing Cursor */
+    .stream-cursor::after {
+      content: '▋';
+      display: inline-block;
+      margin-left: 2px;
+      color: #38bdf8;
+      animation: blinkCursor 0.75s steps(2, start) infinite;
+    }
+    @keyframes blinkCursor { to { visibility: hidden; } }
+
+    /* Global Drag & Drop Overlay */
+    #drag-overlay {
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    /* Glass Panels */
+    .glass-bar {
+      background: rgba(10, 15, 28, 0.82);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+  </style>
+</head>
+<body class="font-sans selection:bg-sky-500/30 selection:text-sky-100">
+  <!-- Rotating Andromeda Galaxy + Stark Geodesic Hologram Canvas -->
+  <canvas id="space-bg" aria-hidden="true"></canvas>
+
+  <!-- Pure Floating J.A.R.V.I.S. Hologram Intro Overlay (No clutter, no outer borders) -->
+  <div id="intro-overlay" role="dialog" aria-label="Activate J.A.R.V.I.S. Universe">
+    <button id="stark-core-trigger" type="button" class="stark-core-btn focus:outline-none w-[320px] h-[320px] sm:w-[440px] sm:h-[440px]" aria-label="Click floating J.A.R.V.I.S. hologram to enter">
+      <canvas id="jarvis-neural-canvas" class="w-full h-full pointer-events-none"></canvas>
+    </button>
+
+    <button id="intro-enter-btn" type="button" class="sr-only">
+      Enter Universe
+    </button>
+  </div>
+
+  <!-- Cyan Shockwave Expansion Ring & Subtitle Flash -->
+  <div id="shockwave-ring" aria-hidden="true"></div>
+  <div id="welcome-subtitle" aria-hidden="true">
+    <div class="cinematic-title font-display text-lg sm:text-2xl font-bold text-sky-200 uppercase text-center px-4">
+      Welcome To My Universe
+    </div>
+  </div>
+
+  <!-- Global Drag & Drop File Overlay -->
+  <div id="drag-overlay" class="hidden fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-6 pointer-events-none">
+    <div class="max-w-md w-full rounded-3xl border-2 border-dashed border-sky-400 bg-sky-500/10 p-8 text-center shadow-[0_0_50px_rgba(56,189,248,0.28)]">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-sky-400/20 border border-sky-400/50 flex items-center justify-center text-sky-300 mb-4">
+        <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      </div>
+      <h2 class="font-display text-xl font-bold text-white">Drop Any File to Analyze</h2>
+      <p class="text-xs text-sky-200 mt-2 leading-relaxed">
+        Supports <strong>.zip / .iar</strong> OIC Archives, <strong>.xlsx / .csv</strong> FBDI Templates, <strong>.pdf</strong> Specs, <strong>.xml / .xsl / .sql / .json</strong>, and <strong>Screenshots</strong>.
+      </p>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MAIN CHATGPT / CLAUDE-STYLE LLM APPLICATION SHELL
+  ===================================================================== -->
+  <div id="app-shell" class="shell-hidden relative z-10 flex h-[100dvh] w-full overflow-hidden">
+
+    <!-- MOBILE SIDEBAR BACKDROP -->
+    <div id="sidebar-backdrop" class="hidden fixed inset-0 z-30 bg-black/60 backdrop-blur-xs lg:hidden"></div>
+
+    <!-- ===================================================================
+         LEFT SIDEBAR (NEW CHAT, HISTORY, TOOLS, SETTINGS)
+    =================================================================== -->
+    <aside id="app-sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 shrink-0 bg-[#0a101f]/88 lg:bg-[#0a101f]/70 backdrop-blur-xl border-r border-slate-800/80 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out">
+      <!-- Brand + New Chat -->
+      <div class="p-3.5 border-b border-slate-800/80 space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-500 flex items-center justify-center font-display font-bold text-slate-950 text-xs shadow-[0_0_18px_rgba(56,189,248,0.4)]">
+              AI
+            </div>
+            <div>
+              <div class="font-display font-bold text-sm text-white tracking-tight">J.A.R.V.I.S. LLM</div>
+              <div class="font-mono text-[10px] text-sky-300/90">OIC • SQL • Vision • ZIP</div>
+            </div>
+          </div>
+          <button id="sidebar-close-btn" type="button" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5" aria-label="Close sidebar">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <button id="new-chat-btn" type="button" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-semibold text-xs transition-all shadow-[0_0_20px_rgba(56,189,248,0.2)]">
+          <span class="flex items-center gap-2">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            New Chat
+          </span>
+          <span class="font-mono text-[10px] opacity-75">⌘K</span>
+        </button>
+      </div>
+
+      <!-- Primary Workspace Switcher -->
+      <div class="p-3 border-b border-slate-800/80 space-y-1">
+        <div class="px-2 pb-1 font-mono text-[10px] uppercase tracking-wider text-slate-500">Workspace</div>
+        <button id="nav-chat-view" type="button" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium bg-sky-500/15 text-sky-200 border border-sky-400/30 transition-all">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>LLM Chat &amp; File Studio</span>
+        </button>
+        <button id="nav-tester-view" type="button" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-300 hover:bg-white/5 border border-transparent transition-all">
+          <svg class="w-4 h-4 shrink-0 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Live Real-Time OIC Tester</span>
+        </button>
+      </div>
+
+      <!-- Chat History List -->
+      <div class="flex-1 overflow-y-auto slim-scroll p-3 space-y-1">
+        <div class="flex items-center justify-between px-2 pb-1">
+          <span class="font-mono text-[10px] uppercase tracking-wider text-slate-500">Recent Chats</span>
+          <button id="clear-all-chats-btn" type="button" class="font-mono text-[10px] text-slate-500 hover:text-rose-400 transition-colors">Clear</button>
+        </div>
+        <div id="chat-history-list" class="space-y-1"></div>
+      </div>
+
+      <!-- Bottom Capabilities & API Settings -->
+      <div class="p-3 border-t border-slate-800/80 space-y-2 bg-slate-950/50">
+        <div class="grid grid-cols-3 gap-1.5">
+          <button id="toggle-search-btn" type="button" class="px-2 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 font-mono text-[10px] font-semibold hover:bg-emerald-500/25 transition-all">
+            Web: ON
+          </button>
+          <button id="toggle-sfx-btn" type="button" class="px-2 py-2 rounded-xl bg-sky-500/15 border border-sky-400/40 text-sky-200 font-mono text-[10px] font-semibold hover:bg-sky-500/25 transition-all">
+            SFX: ON
+          </button>
+          <button id="toggle-voice-btn" type="button" class="px-2 py-2 rounded-xl bg-sky-500/15 border border-sky-400/40 text-sky-200 font-mono text-[10px] font-semibold hover:bg-sky-500/25 transition-all">
+            Voice: ON
+          </button>
+        </div>
+        <button id="open-settings-btn" type="button" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-slate-800 text-xs text-slate-300 transition-all">
+          <span class="flex items-center gap-2">
+            <svg class="w-3.5 h-3.5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            Gemini Engine &amp; Key
+          </span>
+          <span id="api-key-status-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ===================================================================
+         CENTER WORKSPACE (HEADER + CHAT STREAM OR LIVE OIC TESTER)
+    =================================================================== -->
+    <div class="flex-1 flex flex-col min-w-0 h-full">
+
+      <!-- TOP LLM HEADER -->
+      <header class="glass-bar border-b border-slate-800/80 px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <button id="sidebar-open-btn" type="button" class="lg:hidden p-2 rounded-xl bg-white/5 border border-slate-800 text-slate-200 hover:text-white" aria-label="Open sidebar">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="font-display font-bold text-sm sm:text-base text-white truncate">Gemini OIC &amp; SQL Studio</span>
+            <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/35 font-mono text-[10px] text-sky-300">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              gemini-3-flash
+            </span>
+          </div>
+        </div>
+
+        <!-- Mode Selector Pills + Replay Core + Artifact Drawer Toggle -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <select id="mode-select" aria-label="LLM Specialization Mode" class="rounded-xl bg-slate-900/90 border border-slate-700/80 px-2.5 py-1.5 font-mono text-[11px] text-sky-200 focus:outline-none focus:border-sky-400">
+            <option value="general">⚡ Complete Fusion Tech &amp; OIC</option>
+            <option value="sql_template">🗄️ Template → BIP / Oracle SQL</option>
+            <option value="bip_report">📊 BI Publisher / RTF / eText</option>
+            <option value="fbdi_hdl">📥 FBDI / HDL / ESS Automation</option>
+            <option value="zip_forensics">📦 ZIP / .IAR / .XDMZ Audit</option>
+            <option value="realtime">🚀 Real-Time OIC Sync (&lt;2s)</option>
+            <option value="vbcs_groovy">🧩 VBCS / Groovy / Fast Formula</option>
+            <option value="pic_debug">📸 Pic / Error Trace Forensics</option>
+          </select>
+
+          <button id="replay-core-btn" type="button" title="Collapse to Arc Core & replay Welcome to My Universe" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-sky-500/10 hover:bg-sky-500/25 border border-sky-400/35 font-mono text-[11px] text-sky-200 transition-all">
+            <span>✦ Arc Core</span>
+          </button>
+
+          <button id="artifact-toggle-btn" type="button" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-sky-500/15 border border-slate-700/80 hover:border-sky-400/50 font-mono text-[11px] text-slate-200 transition-all">
+            <svg class="w-3.5 h-3.5 text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+            <span>Artifacts</span>
+            <span id="artifact-count-badge" class="px-1.5 py-0.2 rounded-md bg-sky-500/20 text-sky-300 text-[10px]">0</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- =================================================================
+           VIEW 1: CHATGPT / CLAUDE MULTIMODAL LLM STREAM
+      ================================================================= -->
+      <div id="view-chat" class="flex-1 flex flex-col min-h-0">
+        <!-- Scrollable Messages Container -->
+        <div id="chat-scroll-area" class="flex-1 overflow-y-auto slim-scroll px-3 sm:px-6 py-5">
+          <div id="chat-container" class="max-w-3xl mx-auto space-y-6">
+            <!-- Empty Welcome State (Rendered dynamically when chat has 0 messages) -->
+          </div>
+        </div>
+
+        <!-- Pinned Bottom Composer (ChatGPT / Claude Style) -->
+        <div class="shrink-0 px-3 sm:px-6 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-2 bg-gradient-to-t from-[#070b14] via-[#070b14]/95 to-transparent">
+          <div class="max-w-3xl mx-auto">
+            <!-- Multi-File Attachment Preview Bar -->
+            <div id="attachments-bar" class="hidden flex-wrap items-center gap-2 mb-2 px-3 py-2 rounded-2xl bg-slate-900/90 border border-sky-400/35"></div>
+
+            <!-- Main Composer Box -->
+            <form id="chat-form" class="rounded-3xl bg-slate-900/90 border border-slate-700/80 focus-within:border-sky-400/75 shadow-[0_8px_36px_rgba(0,0,0,0.45)] p-2.5 transition-colors">
+              <input id="file-input" type="file" multiple accept=".zip,.iar,.xdmz,.xdoz,.xlsx,.xls,.xlsm,.csv,.dat,.pdf,.xml,.xsl,.xslt,.wsdl,.xsd,.json,.sql,.txt,.log,.dvm,.xdm,.dm,.properties,.jca,.bpel,.rtf,.groovy,image/*" class="hidden" />
+
+              <textarea
+                id="chat-input"
+                rows="1"
+                placeholder="Ask any Oracle Fusion Technical or OIC question, paste a screenshot (Ctrl+V), or drop .zip / .iar / .xlsx / .csv / .dat / .pdf files..."
+                class="w-full max-h-44 bg-transparent resize-none px-3 py-2 text-sm text-white placeholder-slate-400 focus:outline-none slim-scroll leading-relaxed"
+              ></textarea>
+
+              <!-- Composer Action Toolbar -->
+              <div class="flex items-center justify-between gap-2 pt-1.5 px-1 border-t border-slate-800/80">
+                <div class="flex items-center gap-1 sm:gap-1.5 flex-wrap">
+                  <button id="attach-file-btn" type="button" title="Attach .zip, .iar, .xlsx, .csv, .pdf, code files, or screenshots" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-sky-500/20 text-slate-200 hover:text-sky-200 text-xs font-medium transition-all">
+                    <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                    <span class="hidden sm:inline">Attach File</span>
+                  </button>
+
+                  <button id="blueprint-btn" type="button" title="Generate visual image or OIC architecture diagram PNG" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-indigo-500/20 text-slate-200 hover:text-indigo-200 text-xs font-medium transition-all">
+                    <svg class="w-4 h-4 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                    <span class="hidden sm:inline">Create Image / Blueprint</span>
+                  </button>
+
+                  <button id="mic-btn" type="button" title="Voice input" class="p-1.5 rounded-xl bg-white/5 hover:bg-sky-500/20 text-slate-300 hover:text-sky-200 transition-all" aria-label="Voice dictation">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                  </button>
+                </div>
+
+                <div class="flex items-center gap-2">
+                  <button id="stop-btn" type="button" class="hidden px-3.5 py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/50 text-rose-200 font-mono text-xs font-semibold hover:bg-rose-500/30 transition-all">
+                    Stop
+                  </button>
+                  <button id="send-btn" type="submit" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 hover:opacity-95 text-slate-950 font-semibold text-xs transition-all disabled:opacity-45">
+                    <span>Send</span>
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                  </button>
+                </div>
+              </div>
+            </form>
+
+            <div class="text-center mt-1.5 font-mono text-[10px] text-slate-500">
+              Client-side ZIP/IAR &amp; Excel/CSV parsing • Native Gemini Vision &amp; PDF • Click any generated code block to download .sql / .xsl / .xml
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =================================================================
+           VIEW 2: LIVE REAL-TIME OIC INTEGRATION TESTER & AUTO-SOLVER
+      ================================================================= -->
+      <div id="view-tester" class="hidden flex-1 overflow-y-auto slim-scroll p-4 sm:p-6">
+        <div class="max-w-5xl mx-auto space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="font-mono text-[10px] tracking-widest text-amber-300 uppercase">REAL-TIME OIC INTEGRATION WORKBENCH</div>
+              <h2 class="font-display text-xl sm:text-2xl font-bold text-white mt-0.5">Live Hop Telemetry &amp; AI Fault Auto-Solver</h2>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="rt-run-ok-btn" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-mono text-xs font-bold transition-all">
+                ▶ Send Live Request
+              </button>
+              <button id="rt-run-fault-btn" type="button" class="px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/50 text-rose-200 font-mono text-xs font-bold transition-all">
+                ⚡ Inject Live Fault
+              </button>
+              <button id="rt-solve-ai-btn" type="button" class="px-3.5 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-mono text-xs font-bold transition-all">
+                ✨ Auto-Solve in LLM Chat →
+              </button>
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <label for="rt-scenario-select" class="font-mono text-xs text-sky-300">Integration Pattern:</label>
+              <select id="rt-scenario-select" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 font-mono text-xs text-white focus:outline-none focus:border-sky-400">
+                <option value="ap_invoice">App-Driven REST → Fusion AP Invoice (fscmRestApi)</option>
+                <option value="ar_webhook">Stripe Webhook → OIC Gen 3 Event → Fusion AR Receipt</option>
+                <option value="order_sync">Real-Time Order &amp; Inventory Check (scmRestApi)</option>
+                <option value="gl_soap">Real-Time Treasury Journal Validation (SOAP + REST)</option>
+              </select>
+            </div>
+            <span id="rt-http-badge" class="px-3 py-1 rounded-full bg-white/10 font-mono text-[11px] text-slate-300">READY</span>
+          </div>
+
+          <!-- 5-Hop Live Pipeline -->
+          <div id="rt-hops-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5"></div>
+
+          <!-- Request / Response Editors -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 flex flex-col">
+              <div class="flex items-center justify-between mb-2">
+                <span id="rt-req-header" class="font-mono text-[11px] text-sky-300 truncate">POST /ic/api/integration/v1/flows/rest/SYNC_AP_INVOICE/1.0/invoices</span>
+                <span class="font-mono text-[10px] text-slate-500">JSON</span>
+              </div>
+              <textarea id="rt-req-payload" rows="12" spellcheck="false" class="w-full flex-1 rounded-xl bg-slate-950 border border-slate-800 p-3.5 font-mono text-xs text-sky-100 focus:outline-none focus:border-sky-400 slim-scroll"></textarea>
+            </div>
+
+            <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 flex flex-col">
+              <div class="flex items-center justify-between mb-2">
+                <span class="font-mono text-[11px] text-emerald-300">LIVE RESPONSE &amp; EXECUTION TRACE</span>
+                <button id="rt-copy-res-btn" type="button" class="px-2 py-0.5 rounded bg-white/5 hover:bg-white/10 font-mono text-[10px] text-slate-300">Copy</button>
+              </div>
+              <pre id="rt-res-output" class="w-full flex-1 min-h-[260px] max-h-[340px] overflow-auto slim-scroll rounded-xl bg-slate-950 border border-slate-800 p-3.5 font-mono text-xs text-slate-200 leading-relaxed">Click "▶ Send Live Request" or "⚡ Inject Live Fault" to trace millisecond hops and send any failure directly to the LLM for instant code repair.</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================
+         RIGHT ARTIFACT DRAWER (CLAUDE-STYLE CODE & BLUEPRINT INSPECTOR)
+    =================================================================== -->
+    <aside id="artifact-panel" class="hidden xl:flex flex-col w-0 overflow-hidden bg-[#090f1d]/95 border-l border-slate-800/80 transition-all duration-200 shrink-0">
+      <div class="p-3.5 border-b border-slate-800/80 flex items-center justify-between gap-2 shrink-0">
+        <div class="min-w-0">
+          <div class="font-mono text-[10px] uppercase tracking-wider text-sky-400">CLAUDE-STYLE ARTIFACT</div>
+          <div id="artifact-title" class="font-display font-bold text-sm text-white truncate">Generated Output</div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="artifact-copy-btn" type="button" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-sky-500/20 border border-slate-700 text-xs font-mono text-slate-200">Copy</button>
+          <button id="artifact-pdf-btn" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-xs font-mono text-indigo-200">PDF</button>
+          <button id="artifact-download-btn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-400 hover:bg-sky-300 text-slate-950 text-xs font-mono font-bold">Download</button>
+          <button id="artifact-close-btn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5" aria-label="Close artifact panel">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="artifact-tabs" class="flex items-center gap-1.5 px-3 py-2 border-b border-slate-800/70 overflow-x-auto slim-scroll shrink-0"></div>
+      <div id="artifact-body" class="flex-1 overflow-auto slim-scroll p-4 font-mono text-xs text-sky-100 bg-slate-950/75"></div>
+    </aside>
+  </div>
+
+  <!-- =====================================================================
+       GEMINI ENGINE & OPTIONAL API KEY SETTINGS MODAL
+  ===================================================================== -->
+  <div id="settings-modal" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="max-w-md w-full rounded-3xl bg-slate-900 border border-slate-700 p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="font-mono text-[10px] uppercase tracking-widest text-sky-400">LLM CONFIGURATION</div>
+          <h3 class="font-display text-lg font-bold text-white">Gemini API &amp; Model Settings</h3>
+        </div>
+        <button id="settings-close-btn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5">✕</button>
+      </div>
+
+      <p class="text-xs text-slate-300 leading-relaxed">
+        In Canvas preview, Gemini runs automatically when available. If you host or open this file directly in your own browser, paste your free Google AI Studio Gemini API key below (stored locally in your browser only).
+      </p>
+
+      <div class="space-y-3">
+        <div>
+          <label for="settings-api-key" class="block font-mono text-[10px] uppercase tracking-wider text-slate-400 mb-1">Gemini API Key (Optional Override)</label>
+          <input id="settings-api-key" type="password" placeholder="AIzaSy... (leave blank to use runtime key)" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 font-mono text-xs text-white focus:outline-none focus:border-sky-400" />
+        </div>
+
+        <div>
+          <label for="settings-model" class="block font-mono text-[10px] uppercase tracking-wider text-slate-400 mb-1">Primary Gemini Model</label>
+          <select id="settings-model" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 font-mono text-xs text-white focus:outline-none focus:border-sky-400">
+            <option value="gemini-3-flash-preview">gemini-3-flash-preview (Default Multimodal + Search)</option>
+            <option value="gemini-2.5-flash">gemini-2.5-flash (Fast Multimodal)</option>
+            <option value="gemini-2.5-pro">gemini-2.5-pro (Deep Reasoning &amp; Complex SQL)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button id="settings-clear-key-btn" type="button" class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-mono text-slate-300">Clear Key</button>
+        <button id="settings-save-btn" type="button" class="px-4 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 text-xs font-mono font-bold">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" role="status" aria-live="polite" class="hidden fixed bottom-5 right-5 z-50 rounded-2xl bg-slate-900/95 border border-sky-400/45 px-4 py-2.5 text-xs font-mono text-sky-100 shadow-2xl flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="toast-msg"></span>
+  </div>
+
+  <!-- =====================================================================
+       APPLICATION SCRIPT
+  ===================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* -------------------------------------------------------------------
+         1. ROTATING ANDROMEDA SPIRAL GALAXY + STARK HOLOGRAPHIC RINGS CANVAS
+      ------------------------------------------------------------------- */
+      function initCosmicStarkCanvas() {
+        const canvas = document.getElementById('space-bg');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+
+        // Pre-render high-clarity Andromeda (M31) spiral galaxy onto an offscreen canvas
+        const gSize = 900;
+        const galaxyCanvas = document.createElement('canvas');
+        galaxyCanvas.width = gSize;
+        galaxyCanvas.height = gSize;
+        const gctx = galaxyCanvas.getContext('2d');
+
+        (function buildAndromeda() {
+          const cx = gSize / 2;
+          const cy = gSize / 2;
+
+          // Deep cosmic halo
+          const halo = gctx.createRadialGradient(cx, cy, 8, cx, cy, gSize * 0.48);
+          halo.addColorStop(0, 'rgba(255, 248, 225, 0.92)');
+          halo.addColorStop(0.12, 'rgba(251, 191, 120, 0.55)');
+          halo.addColorStop(0.32, 'rgba(56, 132, 248, 0.24)');
+          halo.addColorStop(0.62, 'rgba(79, 70, 229, 0.08)');
+          halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          gctx.fillStyle = halo;
+          gctx.fillRect(0, 0, gSize, gSize);
+
+          // Logarithmic spiral arms & dust/star clusters
+          const arms = 2;
+          for (let i = 0; i < 3600; i++) {
+            const arm = i % arms;
+            const t = Math.pow(Math.random(), 0.72);
+            const r = 16 + t * (gSize * 0.43);
+            const angle = arm * Math.PI + t * 5.2 + (Math.random() - 0.5) * (0.42 + t * 0.55);
+            const x = cx + Math.cos(angle) * r;
+            const y = cy + Math.sin(angle) * r * 0.62;
+
+            const isCore = t < 0.24;
+            const isDust = !isCore && Math.random() < 0.14;
+            if (isDust) {
+              gctx.fillStyle = `rgba(120, 53, 15, ${0.14 * (1 - t)})`;
+              gctx.beginPath();
+              gctx.arc(x, y, 2.2 + Math.random() * 3.5, 0, Math.PI * 2);
+              gctx.fill();
+            } else {
+              const size = isCore ? 0.9 + Math.random() * 1.4 : 0.6 + Math.random() * 1.6;
+              gctx.fillStyle = isCore
+                ? `rgba(255, 241, 208, ${0.35 + Math.random() * 0.5})`
+                : Math.random() < 0.7
+                  ? `rgba(125, 211, 252, ${0.22 + (1 - t) * 0.55})`
+                  : `rgba(196, 181, 253, ${0.2 + (1 - t) * 0.45})`;
+              gctx.beginPath();
+              gctx.arc(x, y, size, 0, Math.PI * 2);
+              gctx.fill();
+            }
+          }
+
+          // Companion dwarf galaxies (M110 & M32)
+          [
+            { x: cx - 190, y: cy - 115, rx: 34, ry: 18 },
+            { x: cx + 115, y: cy + 72, rx: 16, ry: 13 },
+          ].forEach((comp) => {
+            const cg = gctx.createRadialGradient(comp.x, comp.y, 1, comp.x, comp.y, comp.rx);
+            cg.addColorStop(0, 'rgba(241, 245, 249, 0.85)');
+            cg.addColorStop(0.5, 'rgba(148, 163, 184, 0.25)');
+            cg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            gctx.fillStyle = cg;
+            gctx.beginPath();
+            gctx.ellipse(comp.x, comp.y, comp.rx, comp.ry, -0.35, 0, Math.PI * 2);
+            gctx.fill();
+          });
+        })();
+
+        let stars = [];
+        let shootingStars = [];
+        let mouseX = 0;
+        let mouseY = 0;
+        let galaxyAngle = -0.45;
+        let starkAngle = 0;
+
+        function resize() {
+          canvas.width = window.innerWidth;
+          canvas.height = window.innerHeight;
+          const count = Math.min(220, Math.floor((canvas.width * canvas.height) / 8500));
+          stars = Array.from({ length: count }, () => ({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 1.45 + 0.3,
+            twinkle: Math.random() * Math.PI * 2,
+            speed: 0.015 + Math.random() * 0.025,
+            depth: 0.3 + Math.random() * 0.7,
+          }));
+        }
+
+        window.addEventListener('mousemove', (e) => {
+          mouseX = (e.clientX / window.innerWidth - 0.5) * 28;
+          mouseY = (e.clientY / window.innerHeight - 0.5) * 20;
+        });
+
+        function tick() {
+          const w = canvas.width;
+          const h = canvas.height;
+          ctx.clearRect(0, 0, w, h);
+
+          // 1. Deep space starfield with subtle twinkle
+          for (const s of stars) {
+            s.twinkle += s.speed;
+            const alpha = 0.28 + Math.sin(s.twinkle) * 0.25 + 0.25;
+            ctx.fillStyle = `rgba(210, 238, 255, ${alpha})`;
+            ctx.beginPath();
+            ctx.arc(s.x - mouseX * s.depth * 0.35, s.y - mouseY * s.depth * 0.35, s.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // 2. Continuously rotating Andromeda (M31) spiral galaxy
+          galaxyAngle += 0.00055;
+          const drawSize = Math.max(w, h) * 0.92;
+          ctx.save();
+          ctx.translate(w * 0.52 + mouseX * 0.45, h * 0.48 + mouseY * 0.45);
+          ctx.rotate(galaxyAngle);
+          ctx.globalAlpha = 0.52;
+          ctx.drawImage(galaxyCanvas, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+          ctx.restore();
+
+          // 3. Subtle rotating Tony Stark holographic geodesic telemetry rings
+          starkAngle += 0.0022;
+          const ringR = Math.min(w, h) * 0.31;
+          ctx.save();
+          ctx.translate(w * 0.52 - mouseX * 0.6, h * 0.48 - mouseY * 0.6);
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.setLineDash([12, 10]);
+          ctx.arc(0, 0, ringR, starkAngle, starkAngle + Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(125, 211, 252, 0.11)';
+          ctx.beginPath();
+          ctx.setLineDash([4, 14]);
+          ctx.arc(0, 0, ringR * 0.72, -starkAngle * 1.4, -starkAngle * 1.4 + Math.PI * 2);
+          ctx.stroke();
+
+          // Orbiting Stark skill telemetry nodes on outer ring
+          ctx.setLineDash([]);
+          for (let i = 0; i < 6; i++) {
+            const a = starkAngle * 1.15 + (i * Math.PI * 2) / 6;
+            const nx = Math.cos(a) * ringR;
+            const ny = Math.sin(a) * ringR;
+            ctx.fillStyle = 'rgba(125, 211, 252, 0.45)';
+            ctx.beginPath();
+            ctx.arc(nx, ny, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+
+          // 4. Occasional shooting stars
+          if (Math.random() < 0.006 && shootingStars.length < 2) {
+            shootingStars.push({
+              x: Math.random() * w * 0.8 + w * 0.1,
+              y: Math.random() * h * 0.35,
+              vx: 7 + Math.random() * 5,
+              vy: 2.5 + Math.random() * 2.5,
+              life: 1,
+            });
+          }
+          for (let i = shootingStars.length - 1; i >= 0; i--) {
+            const st = shootingStars[i];
+            st.x += st.vx;
+            st.y += st.vy;
+            st.life -= 0.025;
+            if (st.life <= 0) {
+              shootingStars.splice(i, 1);
+              continue;
+            }
+            const grad = ctx.createLinearGradient(st.x, st.y, st.x - st.vx * 6, st.y - st.vy * 6);
+            grad.addColorStop(0, `rgba(224, 242, 254, ${st.life})`);
+            grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+            ctx.strokeStyle = grad;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(st.x, st.y);
+            ctx.lineTo(st.x - st.vx * 6, st.y - st.vy * 6);
+            ctx.stroke();
+          }
+
+          requestAnimationFrame(tick);
+        }
+
+        resize();
+        window.addEventListener('resize', resize);
+        tick();
+      }
+
+      /* -------------------------------------------------------------------
+         2. FULL J.A.R.V.I.S. HOLOGRAPHIC HUD AUDIO & BRITISH VOICE ENGINE
+            (Zero background buzz — crisp, cinematic Stark SFX on interaction)
+      ------------------------------------------------------------------- */
+      class JarvisAudioEngine {
+        constructor() {
+          this.ctx = null;
+          this.master = null;
+          this.sfxEnabled = true;
+          this.voiceEnabled = true;
+        }
+        unlock() {
+          try {
+            if (!this.ctx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (AC) {
+                this.ctx = new AC();
+                const comp = this.ctx.createDynamicsCompressor();
+                comp.threshold.value = -14;
+                comp.ratio.value = 4;
+                this.master = this.ctx.createGain();
+                this.master.gain.value = 0.85;
+                this.master.connect(comp);
+                comp.connect(this.ctx.destination);
+              }
+            }
+            if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+          } catch {}
+        }
+        tone(freq, startOffset = 0, dur = 0.14, gain = 0.16, type = 'sine', endFreq = null) {
+          if (!this.sfxEnabled) return;
+          this.unlock();
+          if (!this.ctx || !this.master) return;
+          try {
+            const now = this.ctx.currentTime + startOffset;
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(gain, now + Math.min(0.018, dur * 0.2));
+            g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+            osc.connect(g);
+            g.connect(this.master);
+            osc.start(now);
+            osc.stop(now + dur + 0.02);
+          } catch {}
+        }
+        playCoreIgnition() {
+          if (!this.sfxEnabled) return;
+          // Cinematic sub-bass drop + Tony Stark holographic Arc Reactor chord
+          this.tone(72, 0.0, 1.35, 0.42, 'sine', 34);
+          this.tone(146.83, 0.05, 0.95, 0.2, 'triangle', 220);
+          this.tone(440, 0.14, 0.55, 0.14, 'sine', 880);
+          this.tone(659.25, 0.24, 0.65, 0.13, 'sine');
+          this.tone(880, 0.34, 0.85, 0.14, 'sine');
+          this.tone(1318.5, 0.45, 0.75, 0.09, 'triangle');
+        }
+        playClick() {
+          this.tone(920, 0, 0.055, 0.09, 'sine', 1240);
+        }
+        playAttach() {
+          this.tone(587.33, 0, 0.09, 0.12, 'sine');
+          this.tone(880, 0.07, 0.12, 0.12, 'sine');
+        }
+        playSend() {
+          this.tone(523.25, 0, 0.08, 0.11, 'triangle', 783.99);
+          this.tone(1046.5, 0.06, 0.12, 0.09, 'sine');
+        }
+        playReceive() {
+          this.tone(659.25, 0, 0.1, 0.11, 'sine');
+          this.tone(987.77, 0.08, 0.16, 0.11, 'sine');
+          this.tone(1318.5, 0.16, 0.22, 0.08, 'triangle');
+        }
+        playFault() {
+          this.tone(310, 0, 0.16, 0.18, 'sawtooth', 190);
+          this.tone(240, 0.18, 0.22, 0.16, 'triangle', 145);
+        }
+        playSuccess() {
+          this.tone(523.25, 0, 0.1, 0.12, 'sine');
+          this.tone(659.25, 0.08, 0.12, 0.12, 'sine');
+          this.tone(1046.5, 0.16, 0.22, 0.13, 'sine');
+        }
+      }
+
+      /* -------------------------------------------------------------------
+         3. J.A.R.V.I.S. DEEP VOICE ENGINE (Gemini TTS Charon + Instant Fallback)
+      ------------------------------------------------------------------- */
+      class JarvisVoiceEngine {
+        constructor() {
+          this.welcomeAudioUrl = null;
+          this.activeAudio = null;
+          this.preloading = false;
+        }
+        pcmToWavBlob(pcm16, sampleRate = 24000) {
+          const buffer = new ArrayBuffer(44 + pcm16.length * 2);
+          const view = new DataView(buffer);
+          const writeStr = (off, str) => {
+            for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+          };
+          writeStr(0, 'RIFF');
+          view.setUint32(4, 36 + pcm16.length * 2, true);
+          writeStr(8, 'WAVE');
+          writeStr(12, 'fmt ');
+          view.setUint32(16, 16, true);
+          view.setUint16(20, 1, true);
+          view.setUint16(22, 1, true);
+          view.setUint32(24, sampleRate, true);
+          view.setUint32(28, sampleRate * 2, true);
+          view.setUint16(32, 2, true);
+          view.setUint16(34, 16, true);
+          writeStr(36, 'data');
+          view.setUint32(40, pcm16.length * 2, true);
+          let offset = 44;
+          for (let i = 0; i < pcm16.length; i++, offset += 2) {
+            view.setInt16(offset, pcm16[i], true);
+          }
+          return new Blob([view], { type: 'audio/wav' });
+        }
+        async synthesizeGeminiTTS(text, stylePrompt) {
+          try {
+            const apiKey = getApiKey();
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+            const payload = {
+              contents: [{ parts: [{ text: `${stylePrompt}: ${text}` }] }],
+              generationConfig: {
+                responseModalities: ['AUDIO'],
+                speechConfig: {
+                  voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Charon' } },
+                },
+              },
+              model: 'gemini-2.5-flash-preview-tts',
+            };
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            });
+            if (!res.ok) return null;
+            const data = await res.json();
+            const part = data?.candidates?.[0]?.content?.parts?.[0];
+            const b64 = part?.inlineData?.data;
+            const mime = part?.inlineData?.mimeType || '';
+            if (!b64 || !mime.startsWith('audio/')) return null;
+            const rateMatch = mime.match(/rate=(\d+)/);
+            const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+            const binary = atob(b64);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            const pcm16 = new Int16Array(bytes.buffer);
+            const wavBlob = this.pcmToWavBlob(pcm16, sampleRate);
+            return URL.createObjectURL(wavBlob);
+          } catch {
+            return null;
+          }
+        }
+        async preloadWelcome() {
+          if (this.preloading || this.welcomeAudioUrl) return;
+          this.preloading = true;
+          const url = await this.synthesizeGeminiTTS(
+            'Welcome to my universe. Jarvis systems online. Oracle Integration Cloud and SQL intelligence are at your command.',
+            'Speak in a deep, cinematic, refined British AI baritone voice like Jarvis'
+          );
+          if (url) this.welcomeAudioUrl = url;
+          this.preloading = false;
+        }
+        stop() {
+          try {
+            if (this.activeAudio) {
+              this.activeAudio.pause();
+              this.activeAudio.currentTime = 0;
+              this.activeAudio = null;
+            }
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+          } catch {}
+        }
+        speakWebSpeech(text, deep = false) {
+          if (!('speechSynthesis' in window)) return;
+          try {
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(text);
+            const voices = window.speechSynthesis.getVoices() || [];
+            const preferred =
+              voices.find((v) => /en-GB/i.test(v.lang) && /Daniel|George|Arthur|Ryan|Male/i.test(v.name)) ||
+              voices.find((v) => /en-GB/i.test(v.lang)) ||
+              voices.find((v) => /Male|David|Mark|Alex/i.test(v.name) && /en/i.test(v.lang)) ||
+              voices.find((v) => /en/i.test(v.lang));
+            if (preferred) utter.voice = preferred;
+            utter.pitch = deep ? 0.68 : 0.85;
+            utter.rate = deep ? 0.88 : 0.98;
+            utter.volume = 1.0;
+            window.__jarvisActiveUtterance = utter;
+            window.speechSynthesis.speak(utter);
+          } catch {}
+        }
+        async speakWelcome() {
+          if (!audio.voiceEnabled) return;
+          this.stop();
+          if (this.welcomeAudioUrl) {
+            try {
+              const a = new Audio(this.welcomeAudioUrl);
+              a.playbackRate = 0.94;
+              a.volume = 1.0;
+              this.activeAudio = a;
+              await a.play();
+              return;
+            } catch {}
+          }
+          this.speakWebSpeech(
+            'Welcome to my universe. Jarvis systems online. All Oracle Integration Cloud and SQL architectures are at your command.',
+            true
+          );
+        }
+        speakText(text) {
+          if (!audio.voiceEnabled || !text) return;
+          this.stop();
+          const clean = text
+            .replace(/```[\s\S]*?```/g, ' Code block ready in workspace. ')
+            .replace(/[#*_`>|]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 420);
+          if (clean) this.speakWebSpeech(clean, false);
+        }
+      }
+
+      const audio = new JarvisAudioEngine();
+      const voice = new JarvisVoiceEngine();
+
+      /* -------------------------------------------------------------------
+         4. APPLICATION STATE & PERSISTENCE
+      ------------------------------------------------------------------- */
+      const STORAGE_CHATS_KEY = 'jarvis_oic_llm_chats_v2';
+      const STORAGE_SETTINGS_KEY = 'jarvis_oic_llm_settings_v2';
+
+      let settings = {
+        apiKey: '',
+        model: 'gemini-3-flash-preview',
+        webSearch: true,
+        sfxEnabled: true,
+        voiceEnabled: true,
+      };
+
+      try {
+        const savedSettings = JSON.parse(localStorage.getItem(STORAGE_SETTINGS_KEY) || '{}');
+        settings = { ...settings, ...savedSettings };
+      } catch {}
+
+      audio.sfxEnabled = settings.sfxEnabled;
+      audio.voiceEnabled = settings.voiceEnabled;
+
+      let chats = [];
+      try {
+        chats = JSON.parse(localStorage.getItem(STORAGE_CHATS_KEY) || '[]');
+      } catch {
+        chats = [];
+      }
+
+      let activeChatId = chats[0]?.id || null;
+      let pendingAttachments = [];
+      let artifacts = [];
+      let activeArtifactIndex = -1;
+      let isGenerating = false;
+      let activeAbortController = null;
+      let currentView = 'chat';
+      let lastTesterTrace = null;
+
+      function getApiKey() {
+        return (settings.apiKey || '').trim();
+      }
+
+      function saveSettings() {
+        try {
+          localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(settings));
+        } catch {}
+      }
+
+      function saveChats() {
+        try {
+          // Keep localStorage lean by stripping large raw base64 blobs from persisted history
+          const lean = chats.slice(0, 25).map((c) => ({
+            ...c,
+            messages: c.messages.map((m) => ({
+              ...m,
+              attachments: (m.attachments || []).map((a) => ({
+                name: a.name,
+                kind: a.kind,
+                summary: a.summary,
+              })),
+            })),
+          }));
+          localStorage.setItem(STORAGE_CHATS_KEY, JSON.stringify(lean));
+        } catch {}
+      }
+
+      /* -------------------------------------------------------------------
+         5. DOM REFERENCES & UTILITIES
+      ------------------------------------------------------------------- */
+      const $ = (id) => document.getElementById(id);
+
+      const introOverlay = $('intro-overlay');
+      const shockwaveRing = $('shockwave-ring');
+      const welcomeSubtitle = $('welcome-subtitle');
+      const appShell = $('app-shell');
+      const starkCoreTrigger = $('stark-core-trigger');
+      const introEnterBtn = $('intro-enter-btn');
+      const replayCoreBtn = $('replay-core-btn');
+
+      const sidebar = $('app-sidebar');
+      const sidebarBackdrop = $('sidebar-backdrop');
+      const chatHistoryList = $('chat-history-list');
+      const chatScrollArea = $('chat-scroll-area');
+      const chatContainer = $('chat-container');
+      const chatForm = $('chat-form');
+      const chatInput = $('chat-input');
+      const fileInput = $('file-input');
+      const attachmentsBar = $('attachments-bar');
+      const sendBtn = $('send-btn');
+      const stopBtn = $('stop-btn');
+      const modeSelect = $('mode-select');
+      const dragOverlay = $('drag-overlay');
+
+      const artifactPanel = $('artifact-panel');
+      const artifactTitle = $('artifact-title');
+      const artifactTabs = $('artifact-tabs');
+      const artifactBody = $('artifact-body');
+      const artifactCountBadge = $('artifact-count-badge');
+
+      const settingsModal = $('settings-modal');
+      const settingsApiKey = $('settings-api-key');
+      const settingsModel = $('settings-model');
+
+      function showToast(msg) {
+        const toast = $('toast');
+        const toastMsg = $('toast-msg');
+        if (!toast || !toastMsg) return;
+        toastMsg.textContent = msg;
+        toast.classList.remove('hidden');
+        clearTimeout(window.__toastTimer);
+        window.__toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
+      }
+
+      function copyTextToClipboard(text, label = 'Copied to clipboard') {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          audio.playClick();
+          showToast(label);
+        } catch {
+          showToast('Unable to copy automatically — please select and copy.');
+        }
+      }
+
+      function downloadFile(filename, content, isDataUrl = false) {
+        const a = document.createElement('a');
+        if (isDataUrl) {
+          a.href = content;
+        } else {
+          const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+          a.href = URL.createObjectURL(blob);
+        }
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        audio.playSuccess();
+        showToast(`Downloaded ${filename}`);
+      }
+
+      function exportAsPdf(title, bodyHtml) {
+        const win = window.open('', '_blank', 'width=960,height=720');
+        if (!win) {
+          showToast('Please allow pop-ups to export PDF.');
+          return;
+        }
+        win.document.write(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>${escapeHtml(title)}</title>
+  <style>
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: #0f172a; padding: 32px; line-height: 1.6; max-width: 900px; margin: 0 auto; }
+    h1 { font-size: 20px; border-bottom: 2px solid #0284c7; padding-bottom: 8px; margin-bottom: 16px; color: #0369a1; }
+    h2 { font-size: 16px; margin-top: 18px; color: #0f172a; }
+    h3 { font-size: 14px; margin-top: 14px; color: #0369a1; }
+    pre { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; overflow-x: auto; font-family: 'Consolas', 'Courier New', monospace; font-size: 12px; white-space: pre-wrap; word-break: break-word; }
+    code { font-family: 'Consolas', 'Courier New', monospace; font-size: 12px; background: #e2e8f0; padding: 1px 4px; border-radius: 4px; }
+    pre code { background: transparent; padding: 0; }
+    blockquote { border-left: 3px solid #0284c7; margin: 12px 0; padding: 6px 12px; background: #f0f9ff; color: #0c4a6e; }
+    img { max-width: 100%; border-radius: 8px; border: 1px solid #cbd5e1; margin: 12px 0; }
+    button { display: none !important; }
+    .meta { font-size: 11px; color: #64748b; margin-bottom: 18px; }
+  </style>
+</head>
+<body>
+  <h1>${escapeHtml(title)}</h1>
+  <div class="meta">Exported from J.A.R.V.I.S. OIC-LLM Studio • ${new Date().toLocaleString()}</div>
+  <div>${bodyHtml}</div>
+  <script>window.onload = function() { setTimeout(function() { window.print(); }, 250); };<\/script>
+</body>
+</html>`);
+        win.document.close();
+        audio.playSuccess();
+        showToast('Print / Save as PDF opened');
+      }
+
+      function extForLang(lang) {
+        const l = (lang || '').toLowerCase();
+        if (l.includes('sql') || l.includes('plsql')) return 'sql';
+        if (l.includes('xsl')) return 'xsl';
+        if (l.includes('xml') || l.includes('wsdl') || l.includes('xsd')) return 'xml';
+        if (l.includes('json')) return 'json';
+        if (l.includes('js') || l.includes('javascript')) return 'js';
+        if (l.includes('py')) return 'py';
+        if (l.includes('csv')) return 'csv';
+        return 'txt';
+      }
+
+      /* -------------------------------------------------------------------
+         6. COMPACT-TO-EXPAND ARC CORE INTRO SEQUENCE
+      ------------------------------------------------------------------- */
+      function initJarvisNeuralOrb() {
+        const canvas = document.getElementById('jarvis-neural-canvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const size = 420;
+        canvas.width = size;
+        canvas.height = size;
+        const cx = size / 2;
+        const cy = size / 2;
+
+        // Pre-generate radial holographic data rays (iconic J.A.R.V.I.S. burst spikes)
+        const rays = Array.from({ length: 78 }, (_, i) => {
+          const angle = (i / 78) * Math.PI * 2 + Math.random() * 0.08;
+          return {
+            angle,
+            inner: 76 + Math.random() * 28,
+            outer: 118 + Math.random() * 62,
+            width: 0.7 + Math.random() * 1.4,
+            speed: (Math.random() - 0.5) * 0.008,
+            phase: Math.random() * Math.PI * 2,
+          };
+        });
+
+        // Pre-generate 3D golden neural nodes
+        const makeSphereNodes = (count, radius, seedOffset = 0) => {
+          const pts = [];
+          const golden = Math.PI * (3 - Math.sqrt(5));
+          for (let i = 0; i < count; i++) {
+            const y = 1 - (i / (count - 1)) * 2;
+            const r = Math.sqrt(Math.max(0, 1 - y * y));
+            const theta = golden * i + seedOffset;
+            const jitter = 0.8 + Math.random() * 0.4;
+            pts.push({
+              x: Math.cos(theta) * r * radius * jitter,
+              y: y * radius * jitter,
+              z: Math.sin(theta) * r * radius * jitter,
+            });
+          }
+          return pts;
+        };
+
+        const outerNodes = makeSphereNodes(96, 122, 0);
+        const midNodes = makeSphereNodes(58, 82, 1.4);
+        const innerNodes = makeSphereNodes(36, 42, 2.7);
+        let t = 0;
+
+        function project(p, rx, ry, floatY) {
+          const x1 = p.x * Math.cos(ry) - p.z * Math.sin(ry);
+          const z1 = p.x * Math.sin(ry) + p.z * Math.cos(ry);
+          const y2 = p.y * Math.cos(rx) - z1 * Math.sin(rx);
+          const z2 = p.y * Math.sin(rx) + z1 * Math.cos(rx);
+          const scale = 340 / (340 + z2);
+          return { x: cx + x1 * scale, y: cy + floatY + y2 * scale, z: z2, s: scale };
+        }
+
+        function drawWeb(nodes, rx, ry, floatY, colorRgb, maxDist, lineWidth) {
+          const proj = nodes.map((n) => project(n, rx, ry, floatY));
+          ctx.lineWidth = lineWidth;
+          for (let i = 0; i < proj.length; i++) {
+            for (let j = i + 1; j < proj.length; j++) {
+              const d = Math.hypot(proj[i].x - proj[j].x, proj[i].y - proj[j].y);
+              if (d < maxDist) {
+                const alpha = (1 - d / maxDist) * 0.62 * proj[i].s;
+                ctx.strokeStyle = `rgba(${colorRgb}, ${alpha})`;
+                ctx.beginPath();
+                ctx.moveTo(proj[i].x, proj[i].y);
+                ctx.lineTo(proj[j].x, proj[j].y);
+                ctx.stroke();
+              }
+            }
+          }
+          for (const p of proj) {
+            ctx.fillStyle = `rgba(${colorRgb}, ${Math.min(1, 0.55 + p.s * 0.45)})`;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 1.1 + p.s * 1.15, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        function drawRingArc(rx, ry, rot, startA, endA, floatY, color, width) {
+          ctx.save();
+          ctx.translate(cx, cy + floatY);
+          ctx.rotate(rot);
+          ctx.strokeStyle = color;
+          ctx.lineWidth = width;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rx, ry, 0, startA, endA);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        function frame() {
+          t += 0.014;
+          ctx.clearRect(0, 0, size, size);
+          const floatY = Math.sin(t * 1.15) * 7;
+
+          // Deep golden-amber plasma core glow
+          const glow = ctx.createRadialGradient(cx, cy + floatY, 4, cx, cy + floatY, 178);
+          glow.addColorStop(0, 'rgba(255, 248, 210, 0.98)');
+          glow.addColorStop(0.14, 'rgba(251, 191, 36, 0.78)');
+          glow.addColorStop(0.36, 'rgba(245, 158, 11, 0.34)');
+          glow.addColorStop(0.68, 'rgba(180, 83, 9, 0.10)');
+          glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(cx, cy + floatY, 178, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Radial holographic flare spikes & data ticks
+          ctx.save();
+          ctx.translate(cx, cy + floatY);
+          for (const ray of rays) {
+            const a = ray.angle + t * ray.speed * 18;
+            const pulse = 0.75 + Math.sin(t * 2.4 + ray.phase) * 0.25;
+            const x1 = Math.cos(a) * ray.inner;
+            const y1 = Math.sin(a) * ray.inner;
+            const x2 = Math.cos(a) * (ray.outer * pulse);
+            const y2 = Math.sin(a) * (ray.outer * pulse);
+            ctx.strokeStyle = `rgba(251, 191, 36, ${0.22 + pulse * 0.32})`;
+            ctx.lineWidth = ray.width;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            ctx.fillStyle = `rgba(254, 240, 138, ${0.45 + pulse * 0.4})`;
+            ctx.beginPath();
+            ctx.arc(x2, y2, 1.15, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+
+          // Layered rotating orbital ring arcs (like the movie J.A.R.V.I.S. hologram)
+          drawRingArc(148, 148, t * 0.35, 0.2, 2.4, floatY, 'rgba(251, 191, 36, 0.52)', 1.8);
+          drawRingArc(148, 148, t * 0.35, 3.1, 5.4, floatY, 'rgba(245, 158, 11, 0.42)', 1.4);
+          drawRingArc(126, 62, -t * 0.55, 0, Math.PI * 2, floatY, 'rgba(253, 224, 71, 0.45)', 1.2);
+          drawRingArc(108, 48, t * 0.75 + 0.9, 0.4, 4.9, floatY, 'rgba(251, 146, 60, 0.58)', 1.5);
+          drawRingArc(72, 72, -t * 0.9, 0, Math.PI * 1.4, floatY, 'rgba(254, 249, 195, 0.65)', 1.6);
+
+          // 3D golden neural synaptic layers
+          drawWeb(outerNodes, t * 0.32, t * 0.5, floatY, '245, 158, 11', 42, 0.85);
+          drawWeb(midNodes, -t * 0.48, t * 0.78, floatY, '251, 191, 36', 44, 1.05);
+          drawWeb(innerNodes, t * 0.82, -t * 0.95, floatY, '254, 243, 199', 38, 1.25);
+
+          // Blazing white-gold central iris core
+          ctx.strokeStyle = 'rgba(255, 251, 235, 0.92)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(cx, cy + floatY, 16 + Math.sin(t * 3) * 1.8, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(255, 251, 235, 0.95)';
+          ctx.beginPath();
+          ctx.arc(cx, cy + floatY, 6, 0, Math.PI * 2);
+          ctx.fill();
+
+          requestAnimationFrame(frame);
+        }
+        frame();
+      }
+
+      function enterUniverse() {
+        audio.unlock();
+        audio.playCoreIgnition();
+        voice.speakWelcome();
+
+        shockwaveRing.classList.remove('fire');
+        void shockwaveRing.offsetWidth;
+        shockwaveRing.classList.add('fire');
+
+        introOverlay.classList.add('expanding');
+        welcomeSubtitle.classList.add('visible');
+
+        setTimeout(() => {
+          introOverlay.style.display = 'none';
+          appShell.classList.remove('shell-hidden');
+        }, 720);
+
+        setTimeout(() => {
+          welcomeSubtitle.classList.remove('visible');
+        }, 2900);
+      }
+
+      function collapseToCore() {
+        audio.playClick();
+        voice.stop();
+        appShell.classList.add('shell-hidden');
+        introOverlay.style.display = 'flex';
+        requestAnimationFrame(() => {
+          introOverlay.classList.remove('expanding');
+        });
+      }
+
+      starkCoreTrigger.addEventListener('click', enterUniverse);
+      introEnterBtn.addEventListener('click', enterUniverse);
+      if (replayCoreBtn) replayCoreBtn.addEventListener('click', collapseToCore);
+
+      /* -------------------------------------------------------------------
+         7. UNIVERSAL CLIENT-SIDE FILE PROCESSOR
+            Supports: .zip / .iar (JSZip), .xlsx / .csv (SheetJS),
+                      .pdf & Images (Native Gemini Vision), Code/Text files
+      ------------------------------------------------------------------- */
+      function readAsDataURL(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function readAsText(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsText(file);
+        });
+      }
+
+      function readAsArrayBuffer(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsArrayBuffer(file);
+        });
+      }
+
+      async function processUploadedFiles(fileList) {
+        const files = Array.from(fileList || []);
+        if (!files.length) return;
+
+        for (const file of files) {
+          const name = file.name || 'unnamed';
+          const lower = name.toLowerCase();
+
+          try {
+            // A. Images (Screenshots, Diagrams, Error Pics)
+            if (file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(lower)) {
+              const dataUrl = await readAsDataURL(file);
+              const base64 = dataUrl.split(',')[1];
+              pendingAttachments.push({
+                id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+                name,
+                kind: 'image',
+                mimeType: file.type || 'image/png',
+                base64,
+                previewUrl: dataUrl,
+                summary: `Image (${Math.round(file.size / 1024)} KB)`,
+              });
+              if (modeSelect.value === 'general') modeSelect.value = 'pic_debug';
+            }
+            // B. PDF Specs / Templates (Native Gemini PDF Inline Data)
+            else if (lower.endsWith('.pdf') || file.type === 'application/pdf') {
+              const dataUrl = await readAsDataURL(file);
+              const base64 = dataUrl.split(',')[1];
+              pendingAttachments.push({
+                id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+                name,
+                kind: 'pdf',
+                mimeType: 'application/pdf',
+                base64,
+                summary: `PDF (${Math.round(file.size / 1024)} KB)`,
+              });
+            }
+            // C. ZIP / .IAR OIC Archives (Client-Side JSZip Extraction)
+            else if (lower.endsWith('.zip') || lower.endsWith('.iar')) {
+              if (typeof JSZip === 'undefined') {
+                showToast('JSZip library still loading — please retry in a moment.');
+                continue;
+              }
+              const buf = await readAsArrayBuffer(file);
+              const zip = await JSZip.loadAsync(buf);
+              const tree = [];
+              const extractedSnippets = [];
+              let totalChars = 0;
+              const MAX_CHARS = 38000;
+
+              const entries = Object.values(zip.files).sort((a, b) => a.name.localeCompare(b.name));
+              for (const entry of entries) {
+                tree.push((entry.dir ? '📁 ' : '📄 ') + entry.name);
+                if (entry.dir) continue;
+                if (
+                  /\.(xml|xsl|xslt|wsdl|xsd|dvm|json|sql|bpel|jca|properties|txt|log|csv|md|html|js)$/i.test(entry.name) &&
+                  totalChars < MAX_CHARS
+                ) {
+                  const text = await entry.async('string');
+                  const slice = text.slice(0, 6500);
+                  extractedSnippets.push(`--- FILE: ${entry.name} ---\n${slice}`);
+                  totalChars += slice.length;
+                }
+              }
+
+              const extractedText =
+                `ARCHIVE: ${name} (${entries.length} entries)\n` +
+                `FILE TREE:\n${tree.slice(0, 120).join('\n')}\n\n` +
+                `EXTRACTED CONTENTS:\n${extractedSnippets.join('\n\n')}`;
+
+              pendingAttachments.push({
+                id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+                name,
+                kind: 'zip',
+                extractedText,
+                summary: `Archive • ${entries.length} files unzipped`,
+              });
+              modeSelect.value = 'zip_forensics';
+            }
+            // D. Excel / CSV FBDI & Data Templates (Client-Side SheetJS Parsing)
+            else if (/\.(xlsx|xls|xlsm|csv)$/i.test(lower)) {
+              if (typeof XLSX === 'undefined') {
+                showToast('SheetJS library still loading — please retry in a moment.');
+                continue;
+              }
+              const buf = await readAsArrayBuffer(file);
+              const wb = XLSX.read(buf, { type: 'array' });
+              const sheetBlocks = [];
+              wb.SheetNames.slice(0, 8).forEach((sheetName) => {
+                const ws = wb.Sheets[sheetName];
+                const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+                const previewRows = rows.slice(0, 35).map((r) => r.join(' | ')).join('\n');
+                sheetBlocks.push(`--- SHEET: ${sheetName} (${rows.length} rows) ---\n${previewRows}`);
+              });
+
+              const extractedText = `SPREADSHEET / TEMPLATE: ${name}\nSHEETS: ${wb.SheetNames.join(', ')}\n\n${sheetBlocks.join('\n\n').slice(0, 36000)}`;
+
+              pendingAttachments.push({
+                id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+                name,
+                kind: 'excel',
+                extractedText,
+                summary: `Template • ${wb.SheetNames.length} sheet(s)`,
+              });
+              modeSelect.value = 'sql_template';
+            }
+            // E. Plain Code / XML / XSLT / SQL / JSON / Logs
+            else {
+              const text = await readAsText(file);
+              pendingAttachments.push({
+                id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+                name,
+                kind: 'text',
+                extractedText: `--- FILE: ${name} ---\n${text.slice(0, 36000)}`,
+                summary: `Code/Text (${Math.round(file.size / 1024) || 1} KB)`,
+              });
+            }
+          } catch (err) {
+            showToast(`Could not read ${name}: ${err.message || 'Unsupported file'}`);
+          }
+        }
+
+        audio.playAttach();
+        renderAttachmentsBar();
+      }
+
+      function renderAttachmentsBar() {
+        if (!pendingAttachments.length) {
+          attachmentsBar.classList.add('hidden');
+          attachmentsBar.classList.remove('flex');
+          attachmentsBar.innerHTML = '';
+          return;
+        }
+        attachmentsBar.classList.remove('hidden');
+        attachmentsBar.classList.add('flex');
+        attachmentsBar.innerHTML = pendingAttachments
+          .map(
+            (att, idx) => `
+          <div class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-800/90 border border-sky-400/35 text-xs">
+            ${
+              att.previewUrl
+                ? `<img src="${att.previewUrl}" alt="${escapeHtml(att.name)}" class="w-7 h-7 rounded-lg object-cover border border-slate-700" />`
+                : `<span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 uppercase">${escapeHtml(att.kind)}</span>`
+            }
+            <div class="min-w-0 max-w-[160px]">
+              <div class="text-slate-100 font-medium truncate">${escapeHtml(att.name)}</div>
+              <div class="font-mono text-[10px] text-slate-400 truncate">${escapeHtml(att.summary)}</div>
+            </div>
+            <button type="button" data-remove-att="${idx}" class="p-1 text-slate-400 hover:text-rose-400" aria-label="Remove attachment">✕</button>
+          </div>`
+          )
+          .join('');
+
+        attachmentsBar.querySelectorAll('[data-remove-att]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            pendingAttachments.splice(Number(btn.dataset.removeAtt), 1);
+            renderAttachmentsBar();
+          });
+        });
+      }
+
+      /* -------------------------------------------------------------------
+         8. GEMINI API ENGINE (Exponential Backoff + Grounding + Blueprints)
+      ------------------------------------------------------------------- */
+      const ORACLE_FUSION_SCHEMA_CORE = `
+=== AUTHORITATIVE ORACLE FUSION CLOUD STANDARD TABLES & EXACT JOIN PATHS ===
+ACT LIKE CLAUDE (Principal Oracle Fusion Cloud Architect & SQL Troubleshooter):
+- Think step-by-step before writing any SQL: (1) identify module & grain, (2) verify EVERY table is Fusion Cloud SaaS (NOT EBS R12), (3) verify exact FK join keys, (4) verify GROUP BY / bind variables / effective-date filters, (5) double-check for ORA-00904 / ORA-00918 / ORA-00933 / ORA-00942 / ORA-01427.
+
+1) COMMON / ORG / PARTY / LEDGER:
+   - FUN_ALL_BUSINESS_UNITS_V (BU_ID, BU_NAME)
+   - HR_OPERATING_UNITS (ORGANIZATION_ID, NAME)
+   - GL_LEDGERS (LEDGER_ID, NAME, SHORT_NAME, CURRENCY_CODE, CHART_OF_ACCOUNTS_ID, PERIOD_SET_NAME)
+   - GL_CODE_COMBINATIONS (CODE_COMBINATION_ID, SEGMENT1..SEGMENT10, ACCOUNT_TYPE)
+   - GL_PERIODS (PERIOD_SET_NAME, PERIOD_NAME, START_DATE, END_DATE, PERIOD_YEAR, PERIOD_NUM)
+   - HZ_PARTIES (PARTY_ID, PARTY_NAME, PARTY_NUMBER)
+   - HZ_PARTY_SITES (PARTY_SITE_ID, PARTY_ID, LOCATION_ID)
+   - HZ_LOCATIONS (LOCATION_ID, ADDRESS1, CITY, STATE, POSTAL_CODE, COUNTRY)
+
+2) SUPPLIERS (POZ — NEVER use AP_SUPPLIERS / PO_VENDORS):
+   - POZ_SUPPLIERS (VENDOR_ID, PARTY_ID, SEGMENT1 [Supplier Num], ENABLED_FLAG)
+   - POZ_SUPPLIERS_V (view with VENDOR_NAME, SEGMENT1, VENDOR_ID, PARTY_ID)
+   - POZ_SUPPLIER_SITES_ALL_M (VENDOR_SITE_ID, VENDOR_ID, PARTY_SITE_ID, PRC_BU_ID, VENDOR_SITE_CODE)
+   - POZ_SITE_ASSIGNMENTS_ALL_M (VENDOR_SITE_ID, BU_ID, BILL_TO_BU_ID)
+   - Join: POZ_SUPPLIERS.PARTY_ID = HZ_PARTIES.PARTY_ID
+
+3) ACCOUNTS PAYABLE (AP):
+   - AP_INVOICES_ALL (INVOICE_ID, INVOICE_NUM, INVOICE_DATE, INVOICE_AMOUNT, AMOUNT_PAID, INVOICE_CURRENCY_CODE, VENDOR_ID, VENDOR_SITE_ID, ORG_ID, SET_OF_BOOKS_ID, INVOICE_TYPE_LOOKUP_CODE, APPROVAL_STATUS, PAYMENT_STATUS_FLAG, CANCELLED_DATE)
+   - AP_INVOICE_LINES_ALL (INVOICE_ID, LINE_NUMBER, LINE_TYPE_LOOKUP_CODE, AMOUNT, DESCRIPTION, PO_HEADER_ID, PO_LINE_ID)
+   - AP_INVOICE_DISTRIBUTIONS_ALL (INVOICE_ID, INVOICE_LINE_NUMBER, INVOICE_DISTRIBUTION_ID, DIST_CODE_COMBINATION_ID, AMOUNT, ACCOUNTING_EVENT_ID, ACCOUNTING_DATE, POSTED_FLAG)
+   - AP_PAYMENT_SCHEDULES_ALL (INVOICE_ID, PAYMENT_NUM, DUE_DATE, GROSS_AMOUNT, AMOUNT_REMAINING)
+   - AP_INVOICE_PAYMENTS_ALL (INVOICE_PAYMENT_ID, INVOICE_ID, CHECK_ID, AMOUNT, ACCOUNTING_DATE, ACCOUNTING_EVENT_ID)
+   - AP_CHECKS_ALL (CHECK_ID, CHECK_NUMBER, CHECK_DATE, AMOUNT, STATUS_LOOKUP_CODE, VENDOR_ID, VENDOR_SITE_ID)
+   - AP_TERMS_TL (TERM_ID, NAME, LANGUAGE = USERENV('LANG'))
+   - Interface/Errors: AP_INVOICES_INTERFACE, AP_INVOICE_LINES_INTERFACE, AP_INTERFACE_REJECTIONS (PARENT_ID, PARENT_TABLE, REJECT_LOOKUP_CODE)
+
+4) ACCOUNTS RECEIVABLE (AR):
+   - HZ_CUST_ACCOUNTS (CUST_ACCOUNT_ID, PARTY_ID, ACCOUNT_NUMBER, STATUS)
+   - HZ_CUST_ACCT_SITES_ALL (CUST_ACCT_SITE_ID, CUST_ACCOUNT_ID, PARTY_SITE_ID, SET_ID)
+   - HZ_CUST_SITE_USES_ALL (SITE_USE_ID, CUST_ACCT_SITE_ID, SITE_USE_CODE, LOCATION)
+   - RA_CUSTOMER_TRX_ALL (CUSTOMER_TRX_ID, TRX_NUMBER, TRX_DATE, BILL_TO_CUSTOMER_ID, BILL_TO_SITE_USE_ID, CUST_TRX_TYPE_SEQ_ID, ORG_ID, SET_OF_BOOKS_ID, INVOICE_CURRENCY_CODE)
+   - RA_CUSTOMER_TRX_LINES_ALL (CUSTOMER_TRX_LINE_ID, CUSTOMER_TRX_ID, LINE_NUMBER, LINE_TYPE, EXTENDED_AMOUNT, DESCRIPTION)
+   - RA_CUST_TRX_LINE_GL_DIST_ALL (CUST_TRX_LINE_GL_DIST_ID, CUSTOMER_TRX_ID, CUSTOMER_TRX_LINE_ID, CODE_COMBINATION_ID, AMOUNT, ACCOUNT_CLASS, EVENT_ID)
+   - AR_PAYMENT_SCHEDULES_ALL (PAYMENT_SCHEDULE_ID, CUSTOMER_TRX_ID, CASH_RECEIPT_ID, AMOUNT_DUE_ORIGINAL, AMOUNT_DUE_REMAINING, DUE_DATE, STATUS)
+   - AR_CASH_RECEIPTS_ALL (CASH_RECEIPT_ID, RECEIPT_NUMBER, RECEIPT_DATE, AMOUNT, STATUS, PAY_FROM_CUSTOMER, CURRENCY_CODE)
+   - AR_RECEIVABLE_APPLICATIONS_ALL (RECEIVABLE_APPLICATION_ID, CASH_RECEIPT_ID, APPLIED_CUSTOMER_TRX_ID, AMOUNT_APPLIED, APPLICATION_TYPE, DISPLAY)
+
+5) SUBLEDGER ACCOUNTING (XLA) & GENERAL LEDGER (GL):
+   - XLA_TRANSACTION_ENTITIES (ENTITY_ID, APPLICATION_ID [200=AP, 222=AR, 140=FA, 707=CST], ENTITY_CODE, SOURCE_ID_INT_1, TRANSACTION_NUMBER, LEDGER_ID)
+   - XLA_AE_HEADERS (AE_HEADER_ID, APPLICATION_ID, ENTITY_ID, EVENT_ID, LEDGER_ID, ACCOUNTING_DATE, PERIOD_NAME, JE_CATEGORY_NAME, GL_TRANSFER_STATUS_CODE)
+   - XLA_AE_LINES (AE_HEADER_ID, AE_LINE_NUM, APPLICATION_ID, CODE_COMBINATION_ID, ACCOUNTING_CLASS_CODE, ENTERED_DR, ENTERED_CR, ACCOUNTED_DR, ACCOUNTED_CR, GL_SL_LINK_ID, GL_SL_LINK_TABLE)
+   - GL_IMPORT_REFERENCES (JE_HEADER_ID, JE_LINE_NUM, JE_BATCH_ID, GL_SL_LINK_ID, GL_SL_LINK_TABLE)
+   - GL_JE_BATCHES (JE_BATCH_ID, NAME, STATUS, DEFAULT_PERIOD_NAME, POSTED_DATE)
+   - GL_JE_HEADERS (JE_HEADER_ID, JE_BATCH_ID, LEDGER_ID, PERIOD_NAME, JE_SOURCE, JE_CATEGORY, STATUS, CURRENCY_CODE, NAME)
+   - GL_JE_LINES (JE_HEADER_ID, JE_LINE_NUM, LEDGER_ID, PERIOD_NAME, CODE_COMBINATION_ID, ENTERED_DR, ENTERED_CR, ACCOUNTED_DR, ACCOUNTED_CR, DESCRIPTION)
+   - GL_BALANCES (LEDGER_ID, CODE_COMBINATION_ID, PERIOD_NAME, CURRENCY_CODE, ACTUAL_FLAG, BEGIN_BALANCE_DR, BEGIN_BALANCE_CR, PERIOD_NET_DR, PERIOD_NET_CR)
+   - MANDATORY XLA -> GL JOIN: XAL.GL_SL_LINK_ID = GIR.GL_SL_LINK_ID AND XAL.GL_SL_LINK_TABLE = GIR.GL_SL_LINK_TABLE AND GIR.JE_HEADER_ID = GJL.JE_HEADER_ID AND GIR.JE_LINE_NUM = GJL.JE_LINE_NUM
+
+6) PROCUREMENT (PO), INVENTORY (INV) & ORDER MANAGEMENT (OM / DOO):
+   - PO_HEADERS_ALL (PO_HEADER_ID, SEGMENT1 [PO Num], VENDOR_ID, VENDOR_SITE_ID, PRC_BU_ID, DOCUMENT_STATUS, CURRENCY_CODE)
+   - PO_LINES_ALL (PO_LINE_ID, PO_HEADER_ID, LINE_NUM, ITEM_ID, ITEM_DESCRIPTION, QUANTITY, UNIT_PRICE, LINE_STATUS)
+   - PO_LINE_LOCATIONS_ALL (LINE_LOCATION_ID, PO_LINE_ID, PO_HEADER_ID, QUANTITY, QUANTITY_RECEIVED, QUANTITY_BILLED)
+   - PO_DISTRIBUTIONS_ALL (PO_DISTRIBUTION_ID, LINE_LOCATION_ID, PO_LINE_ID, PO_HEADER_ID, CODE_COMBINATION_ID, QUANTITY_ORDERED)
+   - RCV_SHIPMENT_HEADERS (SHIPMENT_HEADER_ID, RECEIPT_NUM, VENDOR_ID) & RCV_SHIPMENT_LINES
+   - EGP_SYSTEM_ITEMS_B (INVENTORY_ITEM_ID, ORGANIZATION_ID, ITEM_NUMBER) & EGP_SYSTEM_ITEMS_TL (LANGUAGE = USERENV('LANG'))
+   - INV_ORG_PARAMETERS (ORGANIZATION_ID, ORGANIZATION_CODE)
+   - INV_ONHAND_QUANTITIES_DETAIL (INVENTORY_ITEM_ID, ORGANIZATION_ID, SUBINVENTORY_CODE, PRIMARY_TRANSACTION_QUANTITY)
+   - DOO_HEADERS_ALL (HEADER_ID, ORDER_NUMBER, STATUS_CODE, SOLD_TO_PARTY_ID, ORG_ID, ORDERED_DATE)
+   - DOO_LINES_ALL (LINE_ID, HEADER_ID, LINE_NUMBER, INVENTORY_ITEM_ID, ORDERED_QTY, UNIT_SELLING_PRICE, STATUS_CODE)
+   - DOO_FULFILL_LINES_ALL (FULFILL_LINE_ID, LINE_ID, HEADER_ID, FULFILL_ORG_ID, STATUS_CODE, SCHEDULE_SHIP_DATE)
+
+7) HCM (CORE HR & PAYROLL — ALWAYS filter TRUNC(SYSDATE) BETWEEN EFFECTIVE_START_DATE AND EFFECTIVE_END_DATE):
+   - PER_ALL_PEOPLE_F (PERSON_ID, PERSON_NUMBER, EFFECTIVE_START_DATE, EFFECTIVE_END_DATE)
+   - PER_PERSON_NAMES_F (PERSON_ID, FULL_NAME, FIRST_NAME, LAST_NAME, NAME_TYPE = 'GLOBAL', EFFECTIVE_START_DATE, EFFECTIVE_END_DATE)
+   - PER_ALL_ASSIGNMENTS_M (ASSIGNMENT_ID, PERSON_ID, ASSIGNMENT_NUMBER, ASSIGNMENT_TYPE IN ('E','C'), PRIMARY_FLAG = 'Y', EFFECTIVE_LATEST_CHANGE = 'Y', EFFECTIVE_START_DATE, EFFECTIVE_END_DATE, BUSINESS_UNIT_ID, DEPARTMENT_ID, JOB_ID, POSITION_ID, GRADE_ID, LOCATION_ID, LEGAL_ENTITY_ID)
+   - PER_EMAIL_ADDRESSES (PERSON_ID, EMAIL_ADDRESS, EMAIL_TYPE = 'W1')
+   - HR_ORGANIZATION_UNITS_F_TL (ORGANIZATION_ID, NAME, LANGUAGE = USERENV('LANG'), EFFECTIVE_START_DATE, EFFECTIVE_END_DATE)
+   - PER_JOBS_F_TL, PER_GRADES_F_TL, HR_ALL_POSITIONS_F_TL
+
+8) BI PUBLISHER (BIP) & TROUBLESHOOTING RULES:
+   - Never end a BIP SQL query with a trailing semicolon inside the Data Model.
+   - Always alias columns cleanly and avoid duplicate column names (ORA-00918).
+   - For multi-select parameters use: (COALESCE(:P_BU, 'ALL') = 'ALL' OR fabu.BU_NAME IN (:P_BU)).
+   - For RTF/eText templates, provide exact XML tag paths (e.g., <?for-each:G_1?>, <?sum(AMOUNT)?>, <?xdoxslt:ifelse(...)?>).
+   - For OIC (Gen 2 / Gen 3) troubleshooting, always give exact SOAP/REST payload, XSLT expression, DVM lookup, Fault Scope handler, and retry strategy.
+`;
+
+      const MODE_SYSTEM_PROMPTS = {
+        general:
+          ORACLE_FUSION_SCHEMA_CORE +
+          '\nYou are J.A.R.V.I.S. OIC-LLM, acting with Claude-level precision as a Principal Oracle Fusion Cloud Technical, SQL, BI Publisher, and OIC Gen 2/3 Solutions Architect. Always explain the exact root cause, cite the exact Fusion standard tables used, and provide complete, copy-ready, runnable code.',
+        sql_template:
+          ORACLE_FUSION_SCHEMA_CORE +
+          '\nSPECIALIZATION: TEMPLATE -> ORACLE FUSION CLOUD SQL & ATP DDL.\nInspect every sheet/column of the uploaded Excel/CSV/PDF/FBDI template or prompt. Output:\n1) Complete, runnable Oracle Fusion Cloud BIP SQL query (no trailing semicolon).\n2) Exact ATP Staging CREATE TABLE DDL + MERGE/reconciliation SQL.\n3) Column-by-column source-to-Fusion table mapping.',
+        bip_report:
+          ORACLE_FUSION_SCHEMA_CORE +
+          '\nSPECIALIZATION: BI PUBLISHER (BIP) REPORTS, DATA MODELS (.xdm), RTF, eText & BURSTING.\nProvide: (1) Verified Oracle Fusion BIP SQL Data Set(s) with proper bind parameters (:P_LEDGER, :P_FROM_DATE, :P_TO_DATE, etc.) and LOV queries, (2) exact XML structure, (3) RTF / eText template tags (<?for-each:G_1?>, <?if:...?>, formatting), (4) Bursting SQL query (KEY, TEMPLATE, LOCALE, OUTPUT_FORMAT, DEL_CHANNEL, PARAMETER1..6), and (5) performance tuning tips.',
+        fbdi_hdl:
+          ORACLE_FUSION_SCHEMA_CORE +
+          '\nSPECIALIZATION: FBDI, HDL (.dat), UCM & ESS AUTOMATION.\nProvide exact CSV/HDL METADATA headers, OIC Stage File schemas, importBulkData / uploadFileToUcm / submitESSJobRequest / getESSJobStatus payloads, ESS job package/definition names, property file parameters, and exact Fusion SQL error-reconciliation queries (GL_INTERFACE, AP_INVOICES_INTERFACE, AP_INTERFACE_REJECTIONS, HRC_DL_DATA_SET_BUS_OBJS).',
+        zip_forensics:
+          ORACLE_FUSION_SCHEMA_CORE +
+          '\nSPECIALIZATION: OIC (.iar / .zip) & BIP (.xdmz / .xdoz) ARCHIVE FORENSICS.\nInspect the unzipped file tree and internal XML/XSLT/WSDL/DVM/JCA/XDM files. Identify exact mapping bugs, namespace mismatches, missing fault scopes, hard-coded endpoints, SQL bottlenecks, or throttling risks, and output fixed XSLT/XML/SQL/JSON code blocks.',
+        realtime:
+          ORACLE_FUSION_SCHEMA_CORE +
+          '\nSPECIALIZATION: REAL-TIME OIC GEN 3 (<2s SYNC).\nFocus on App-Driven REST, Webhooks, OIC Events, OAuth2 token caching, idempotency keys, synchronous Fusion fscmRestApi / scmRestApi / hcmRestApi calls, latency tuning, Scope fault handlers, and retry/DLQ recovery.',
+        vbcs_groovy:
+          ORACLE_FUSION_SCHEMA_CORE +
+          '\nSPECIALIZATION: VBCS (REDWOOD), APPLICATION COMPOSER GROOVY, FAST FORMULAS & SECURITY SQL.\nProvide clean, copy-ready Groovy, Fast Formula, JavaScript Action Chain, or REST Service Connection code, plus role/data-security SQL diagnostics.',
+        pic_debug:
+          ORACLE_FUSION_SCHEMA_CORE +
+          '\nSPECIALIZATION: MULTIMODAL SCREENSHOT & ERROR TRACE FORENSICS.\nInspect the uploaded screenshot or error trace pixel-by-pixel, identify the exact failing node, ORA-xxxxx / HTTP / SOAP fault code, BIP/ESS log error, or mapper expression, explain the root cause clearly, and provide the exact corrected SQL/XSLT/JSON/Groovy fix.',
+      };
+
+      async function fetchWithBackoff(url, options, maxRetries = 3) {
+        const delays = [1000, 2000, 4000];
+        let lastErr = null;
+        for (let attempt = 0; attempt <= maxRetries; attempt++) {
+          try {
+            const res = await fetch(url, options);
+            if (res.status === 429 || res.status >= 500) {
+              if (attempt < maxRetries) {
+                await new Promise((r) => setTimeout(r, delays[attempt]));
+                continue;
+              }
+            }
+            return res;
+          } catch (err) {
+            if (err.name === 'AbortError') throw err;
+            lastErr = err;
+            if (attempt < maxRetries) {
+              await new Promise((r) => setTimeout(r, delays[attempt]));
+              continue;
+            }
+          }
+        }
+        throw lastErr || new Error('Network request failed.');
+      }
+
+      async function callGeminiChat(chat, signal) {
+        const model = settings.model || 'gemini-3-flash-preview';
+        const apiKey = getApiKey();
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+
+        // Build multi-turn contents (last 10 messages for crisp context)
+        const recent = chat.messages.slice(-10);
+        const contents = recent.map((m) => {
+          const parts = [];
+          if (m.text) parts.push({ text: m.text });
+          if (m.extractedContext) parts.push({ text: m.extractedContext });
+          if (m.inlineAttachments && m.inlineAttachments.length) {
+            m.inlineAttachments.forEach((a) => {
+              parts.push({ inlineData: { mimeType: a.mimeType, data: a.base64 } });
+            });
+          }
+          return {
+            role: m.role === 'user' ? 'user' : 'model',
+            parts: parts.length ? parts : [{ text: 'Continue.' }],
+          };
+        });
+
+        const payload = {
+          contents,
+          systemInstruction: {
+            parts: [{ text: MODE_SYSTEM_PROMPTS[modeSelect.value] || MODE_SYSTEM_PROMPTS.general }],
+          },
+        };
+
+        if (settings.webSearch) {
+          payload.tools = [{ google_search: {} }];
+        }
+
+        const res = await fetchWithBackoff(
+          url,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            signal,
+          },
+          3
+        );
+
+        const data = await res.json();
+        if (!res.ok) {
+          const errMsg = data?.error?.message || `Gemini API returned HTTP ${res.status}`;
+          throw new Error(errMsg);
+        }
+
+        const candidate = data?.candidates?.[0];
+        const text =
+          candidate?.content?.parts
+            ?.map((p) => p.text || '')
+            .join('\n')
+            .trim() || 'No response text was returned by Gemini.';
+
+        let sources = [];
+        const gm = candidate?.groundingMetadata;
+        if (gm?.groundingChunks) {
+          sources = gm.groundingChunks
+            .map((c) => ({ uri: c.web?.uri, title: c.web?.title }))
+            .filter((s) => s.uri && s.title);
+        } else if (gm?.groundingAttributions) {
+          sources = gm.groundingAttributions
+            .map((a) => ({ uri: a.web?.uri, title: a.web?.title }))
+            .filter((s) => s.uri && s.title);
+        }
+
+        return { text, sources };
+      }
+
+      /* -------------------------------------------------------------------
+         8B. BUILT-IN OFFLINE LOCAL EXPERT ENGINE (ZERO API KEY REQUIRED!)
+             Provides complete step-by-step OIC Gen 2/3, Oracle Fusion SQL,
+             BIP, FBDI/HDL/ESS & fault troubleshooting locally in any browser.
+      ------------------------------------------------------------------- */
+      function runLocalOracleExpertEngine(queryText, mode) {
+        const q = (queryText || '').toLowerCase();
+
+        // 1. SQL Audit / ORA-xxxxx Troubleshooting
+        if (q.includes('ora-') || q.includes('audit') || q.includes('verify') || q.includes('fix sql')) {
+          return `### ⚡ Local Offline Oracle Fusion SQL Troubleshooter
+*(Running locally in Offline Expert Mode — zero API key required)*
+
+1. **Common Fusion Cloud SQL Root Causes & Exact Fixes:**
+   - **\`ORA-00942\` (Table or view does not exist):** Verify you are NOT using EBS R12 names. Use \`POZ_SUPPLIERS\` + \`HZ_PARTIES\` (not \`AP_SUPPLIERS\`/\`PO_VENDORS\`), \`DOO_HEADERS_ALL\` (not \`OE_ORDER_HEADERS_ALL\`), and \`EGP_SYSTEM_ITEMS_B\` (not \`MTL_SYSTEM_ITEMS_B\`).
+   - **\`ORA-00918\` (Column ambiguously defined):** Always alias every table (\`aia\`, \`aida\`, \`xal\`, \`gir\`, \`gjl\`, \`gl\`) and prefix every column in \`SELECT\`, \`WHERE\`, and \`GROUP BY\`.
+   - **\`ORA-00933\` (SQL command not properly ended):** Remove any trailing semicolon (\`;\`) when pasting into Oracle BI Publisher (BIP) Data Model SQL.
+   - **\`ORA-01427\` (Single-row subquery returns more than one row):** Add \`TRUNC(SYSDATE) BETWEEN EFFECTIVE_START_DATE AND EFFECTIVE_END_DATE\` and \`PRIMARY_FLAG = 'Y'\` / \`EFFECTIVE_LATEST_CHANGE = 'Y'\` on HCM tables.
+
+2. **Verified AP → XLA → GL Reconciliation SQL (Fusion Cloud SaaS):**
+\`\`\`sql
+SELECT
+  gl.name                               AS ledger_name,
+  gjl.period_name,
+  hp.party_name                         AS supplier_name,
+  ps.segment1                           AS supplier_number,
+  aia.invoice_num,
+  aia.invoice_date,
+  aia.invoice_currency_code,
+  aia.invoice_amount,
+  xal.accounting_class_code,
+  SUM(NVL(xal.accounted_dr, 0))         AS total_xla_dr,
+  SUM(NVL(xal.accounted_cr, 0))         AS total_xla_cr,
+  SUM(NVL(gjl.accounted_dr, 0))         AS total_gl_dr,
+  SUM(NVL(gjl.accounted_cr, 0))         AS total_gl_cr
+FROM ap_invoices_all aia
+JOIN poz_suppliers ps
+  ON ps.vendor_id = aia.vendor_id
+JOIN hz_parties hp
+  ON hp.party_id = ps.party_id
+JOIN gl_ledgers gl
+  ON gl.ledger_id = aia.set_of_books_id
+JOIN xla_transaction_entities xte
+  ON xte.application_id = 200
+ AND xte.entity_code = 'AP_INVOICES'
+ AND xte.source_id_int_1 = aia.invoice_id
+JOIN xla_ae_headers xah
+  ON xah.entity_id = xte.entity_id
+ AND xah.application_id = xte.application_id
+JOIN xla_ae_lines xal
+  ON xal.ae_header_id = xah.ae_header_id
+ AND xal.application_id = xah.application_id
+LEFT JOIN gl_import_references gir
+  ON gir.gl_sl_link_id = xal.gl_sl_link_id
+ AND gir.gl_sl_link_table = xal.gl_sl_link_table
+LEFT JOIN gl_je_lines gjl
+  ON gjl.je_header_id = gir.je_header_id
+ AND gjl.je_line_num = gir.je_line_num
+WHERE gl.name = :P_LEDGER_NAME
+  AND gjl.period_name = :P_PERIOD_NAME
+GROUP BY
+  gl.name, gjl.period_name, hp.party_name, ps.segment1,
+  aia.invoice_num, aia.invoice_date, aia.invoice_currency_code,
+  aia.invoice_amount, xal.accounting_class_code
+ORDER BY aia.invoice_num
+\`\`\`
+
+> **Tip:** Add your free Google AI Studio key in **Gemini Engine & Key** anytime to unlock live Gemini 3 Vision/PDF/Web-Search responses on top of this local engine.`;
+        }
+
+        // 2. Live OIC Fault / 400 / 401 / 504 / Elements_01 Solver
+        if (q.includes('400') || q.includes('401') || q.includes('504') || q.includes('elements_01') || q.includes('fault') || q.includes('webhook')) {
+          return `### 🚀 Complete Step-by-Step OIC Real-Time Fault Remediation
+*(Running locally in Offline Expert Mode — zero API key required)*
+
+1. **Step 1 — Diagnose Exact Fault Layer:**
+   - **HTTP 400 (\`FND-2401\` / CVR / Invalid Combination):** Check payload \`DistributionCombination\` segments against Cross-Validation Rules and verify Business Unit & Supplier Site assignment.
+   - **HTTP 401 (Unauthorized / OAuth2 Expired):** Enable token caching with TTL = \`3000s\` (less than Fusion's 3600s limit) and add a Scope Retry on \`401\` to force token refresh.
+   - **HTTP 504 (Gateway Timeout):** Convert synchronous heavy calls (\`salesOrdersForOrderHub\`, bulk imports) into **Async Fire-and-Forget + Callback / ESS Polling**.
+   - **SOAP \`Elements_01\` / \`GL_ACCESS_SETS\`:** Confirm integration user has Data Access Set assigned for the target Ledger and convert boolean \`true/false\` → ERP \`'Y'/'N'\` in XSLT.
+
+2. **Step 2 — Production OIC XSLT Fix (Boolean → Y/N & Null-Safe Mapping):**
+\`\`\`xml
+<xsl:variable name="activeFlag">
+  <xsl:choose>
+    <xsl:when test="normalize-space($Inbound/ActiveFlag) = 'true'">Y</xsl:when>
+    <xsl:otherwise>N</xsl:otherwise>
+  </xsl:choose>
+</xsl:variable>
+<ns1:SummaryFlag>
+  <xsl:value-of select="$activeFlag"/>
+</ns1:SummaryFlag>
+\`\`\`
+
+3. **Step 3 — Corrected Fusion REST Payload (Sample):**
+\`\`\`json
+{
+  "InvoiceNumber": "INV-HYD-2026-8841",
+  "InvoiceCurrency": "USD",
+  "InvoiceAmount": 42500.00,
+  "BusinessUnit": "US1 Business Unit",
+  "Supplier": "Apex Cloud Systems Inc.",
+  "SupplierSite": "APEX_US_HQ",
+  "invoiceLines": [
+    {
+      "LineNumber": 1,
+      "LineAmount": 42500.00,
+      "DistributionCombination": "01-101-5110-0000-000"
+    }
+  ]
+}
+\`\`\`
+
+4. **Step 4 — Add Scope Fault Handler & ATP Retry Queue:**
+   - Wrap the Fusion REST/SOAP invoke inside an OIC **Scope**.
+   - Catch \`Default Fault\` → Log \`errorCode\`, \`reason\`, and \`details\` to ATP \`OIC_ERROR_LOG\` table → Return structured HTTP response → Trigger email/Teams alert.`;
+        }
+
+        // 3. Complete Step-by-Step OIC FBDI / HDL / ESS Blueprint
+        if (mode === 'fbdi_hdl' || q.includes('fbdi') || q.includes('hdl') || q.includes('ess') || q.includes('sftp') || q.includes('bulk')) {
+          return `### 📥 Complete Step-by-Step OIC Gen 3 FBDI → Fusion ERP Pipeline
+*(Running locally in Offline Expert Mode — zero API key required)*
+
+1. **Step 1 — Schedule / SFTP Trigger:** List and download incoming CSV/ZIP files from SFTP using an **OIC Stage File** action.
+2. **Step 2 — Validate & Stage in ATP:** Parse rows, check mandatory columns, deduplicate by batch ID, and insert into ATP staging (\`STG_AP_INVOICES\`).
+3. **Step 3 — Generate FBDI CSV + Properties ZIP:** Write CSV matching Oracle's exact FBDI template headers, add \`importBulkData\` property file, and zip via **Stage File → Zip**.
+4. **Step 4 — Invoke \`importBulkData\` (ERP Cloud Adapter):**
+\`\`\`xml
+<typ:importBulkData>
+  <typ:document>
+    <erp:Content><!-- Base64 FBDI ZIP Content --></erp:Content>
+    <erp:FileName>ApInvoicesInterface.zip</erp:FileName>
+  </typ:document>
+  <typ:jobDetails>
+    <erp:JobName>/oracle/apps/ess/financials/payables/invoices/transactions,APXIIMPT</erp:JobName>
+    <erp:ParameterList>#NULL,#NULL,#NULL,#NULL,#NULL,#NULL,OIC_BATCH_01</erp:ParameterList>
+  </typ:jobDetails>
+  <typ:notificationCode>10</typ:notificationCode>
+</typ:importBulkData>
+\`\`\`
+5. **Step 5 — Poll \`getESSJobStatus\` (While Loop):** Loop every 15 seconds until status is \`SUCCEEDED\`, \`WARNING\`, or \`ERROR\`.
+6. **Step 6 — Reconcile Rejections via SQL:**
+\`\`\`sql
+SELECT
+  ai.invoice_num,
+  ai.source,
+  r.reject_lookup_code,
+  r.parent_table,
+  r.creation_date
+FROM ap_interface_rejections r
+JOIN ap_invoices_interface ai
+  ON ai.invoice_id = r.parent_id
+WHERE r.parent_table = 'AP_INVOICES_INTERFACE'
+ORDER BY r.creation_date DESC
+\`\`\``;
+        }
+
+        // 3B. BI Publisher (BIP) Reports, RTF, eText & Bursting
+        if (mode === 'bip_report' || q.includes('bip') || q.includes('rtf') || q.includes('etext') || q.includes('bursting') || q.includes('data model')) {
+          return `### 📊 Complete BI Publisher (BIP) Data Model, RTF & Bursting Blueprint
+*(Running locally in Offline Expert Mode — zero API key required)*
+
+1. **Step 1 — Verified Fusion Cloud BIP SQL (No trailing semicolon):**
+\`\`\`sql
+SELECT
+  fabu.bu_name                          AS business_unit,
+  hp.party_name                         AS customer_name,
+  hca.account_number,
+  rcta.trx_number,
+  rcta.trx_date,
+  rcta.invoice_currency_code,
+  apsa.amount_due_original,
+  apsa.amount_due_remaining,
+  apsa.due_date
+FROM ra_customer_trx_all rcta
+JOIN fun_all_business_units_v fabu
+  ON fabu.bu_id = rcta.org_id
+JOIN hz_cust_accounts hca
+  ON hca.cust_account_id = rcta.bill_to_customer_id
+JOIN hz_parties hp
+  ON hp.party_id = hca.party_id
+JOIN ar_payment_schedules_all apsa
+  ON apsa.customer_trx_id = rcta.customer_trx_id
+WHERE (COALESCE(:P_BU, 'ALL') = 'ALL' OR fabu.bu_name IN (:P_BU))
+  AND rcta.trx_date BETWEEN :P_FROM_DATE AND :P_TO_DATE
+ORDER BY rcta.trx_date DESC
+\`\`\`
+
+2. **Step 2 — RTF Template XML Tags:**
+   - Repeating loop: \`<?for-each:G_1?> ... <?end for-each?>\`
+   - Conditional highlight: \`<?if:AMOUNT_DUE_REMAINING>0?>OPEN<?end if?>\`
+   - Summary total: \`<?sum(AMOUNT_DUE_REMAINING)?>\`
+
+3. **Step 3 — BIP Bursting SQL Query:**
+\`\`\`sql
+SELECT
+  rcta.trx_number                       AS "KEY",
+  'AR_INVOICE_RTF'                      AS "TEMPLATE",
+  'en-US'                               AS "LOCALE",
+  'PDF'                                 AS "OUTPUT_FORMAT",
+  'EMAIL'                               AS "DEL_CHANNEL",
+  'finance@company.com'                 AS "PARAMETER1",
+  'noreply@company.com'                 AS "PARAMETER2",
+  'Invoice ' || rcta.trx_number         AS "PARAMETER3",
+  'Please find attached your invoice.'  AS "PARAMETER4",
+  'true'                                AS "PARAMETER5"
+FROM ra_customer_trx_all rcta
+WHERE rcta.trx_date BETWEEN :P_FROM_DATE AND :P_TO_DATE
+\`\`\``;
+        }
+
+        // 3C. HCM Core HR (Effective-Date Safe Queries & HDL)
+        if (q.includes('hcm') || q.includes('employee') || q.includes('person') || q.includes('assignment') || q.includes('payroll') || q.includes('hdl')) {
+          return `### 👥 Verified Oracle Fusion HCM Core HR SQL & HDL Template
+*(Running locally in Offline Expert Mode — zero API key required)*
+
+1. **Effective-Date Safe Active Employees Query (Prevents \`ORA-01427\` Duplicates):**
+\`\`\`sql
+SELECT
+  papf.person_number,
+  ppnf.full_name,
+  paam.assignment_number,
+  paam.assignment_status_type,
+  pea.email_address,
+  haou.name                             AS department_name,
+  pjft.name                             AS job_name
+FROM per_all_people_f papf
+JOIN per_person_names_f ppnf
+  ON ppnf.person_id = papf.person_id
+ AND ppnf.name_type = 'GLOBAL'
+ AND TRUNC(SYSDATE) BETWEEN ppnf.effective_start_date AND ppnf.effective_end_date
+JOIN per_all_assignments_m paam
+  ON paam.person_id = papf.person_id
+ AND paam.assignment_type IN ('E', 'C')
+ AND paam.primary_flag = 'Y'
+ AND paam.effective_latest_change = 'Y'
+ AND TRUNC(SYSDATE) BETWEEN paam.effective_start_date AND paam.effective_end_date
+LEFT JOIN per_email_addresses pea
+  ON pea.person_id = papf.person_id
+ AND pea.email_type = 'W1'
+LEFT JOIN hr_organization_units_f_tl haou
+  ON haou.organization_id = paam.department_id
+ AND haou.language = USERENV('LANG')
+ AND TRUNC(SYSDATE) BETWEEN haou.effective_start_date AND haou.effective_end_date
+LEFT JOIN per_jobs_f_tl pjft
+  ON pjft.job_id = paam.job_id
+ AND pjft.language = USERENV('LANG')
+ AND TRUNC(SYSDATE) BETWEEN pjft.effective_start_date AND pjft.effective_end_date
+WHERE TRUNC(SYSDATE) BETWEEN papf.effective_start_date AND papf.effective_end_date
+ORDER BY papf.person_number
+\`\`\`
+
+2. **HDL \`Worker.dat\` Starter Header:**
+\`\`\`text
+METADATA|Worker|SourceSystemOwner|SourceSystemId|EffectiveStartDate|PersonNumber|StartDate|ActionCode
+MERGE|Worker|OIC_HR|EMP_1001|2026/12/22|1001|2026/12/22|HIRE
+\`\`\``;
+        }
+
+        // 3D. Procurement (PO), Inventory (INV) & Order Management (DOO)
+        if (q.includes('po ') || q.includes('purchase') || q.includes('order') || q.includes('doo') || q.includes('inventory') || q.includes('scm')) {
+          return `### 📦 Verified Oracle Fusion PO, INV & DOO Order Management SQL
+*(Running locally in Offline Expert Mode — zero API key required)*
+
+\`\`\`sql
+SELECT
+  pha.segment1                          AS po_number,
+  hp.party_name                         AS supplier_name,
+  pla.line_num,
+  esib.item_number,
+  pla.quantity                          AS qty_ordered,
+  plla.quantity_received,
+  plla.quantity_billed,
+  pla.unit_price,
+  pha.document_status
+FROM po_headers_all pha
+JOIN po_lines_all pla
+  ON pla.po_header_id = pha.po_header_id
+JOIN po_line_locations_all plla
+  ON plla.po_line_id = pla.po_line_id
+JOIN poz_suppliers ps
+  ON ps.vendor_id = pha.vendor_id
+JOIN hz_parties hp
+  ON hp.party_id = ps.party_id
+LEFT JOIN egp_system_items_b esib
+  ON esib.inventory_item_id = pla.item_id
+ AND esib.organization_id = plla.ship_to_organization_id
+WHERE pha.document_status IN ('OPEN', 'CLOSED FOR RECEIVING')
+ORDER BY pha.segment1, pla.line_num
+\`\`\`
+
+> **Note:** Always use \`DOO_HEADERS_ALL\` / \`DOO_LINES_ALL\` for Fusion Order Management (never EBS \`OE_ORDER_HEADERS_ALL\`) and \`EGP_SYSTEM_ITEMS_B\` for Items (never \`MTL_SYSTEM_ITEMS_B\`).`;
+        }
+
+        // 3E. VBCS, Application Composer Groovy & Fast Formulas
+        if (mode === 'vbcs_groovy' || q.includes('vbcs') || q.includes('groovy') || q.includes('fast formula') || q.includes('redwood')) {
+          return `### 🧩 VBCS (Redwood) Action Chain & Application Composer Groovy
+*(Running locally in Offline Expert Mode — zero API key required)*
+
+\`\`\`groovy
+// Application Composer Object Trigger (BeforeUpdate)
+if (Status_c == 'APPROVED' && (Amount_c == null || Amount_c <= 0)) {
+  throw new oracle.jbo.ValidationException('Approval requires a positive Amount.');
+}
+// Safe REST Call via Web Service Connection
+def payload = [InvoiceNumber: InvoiceNum_c, Amount: Amount_c]
+def response = adf.webServices.OIC_Sync_Endpoint.POST(payload)
+\`\`\``;
+        }
+
+        // 4. General Step-by-Step OIC + Oracle Fusion SQL Blueprint
+        return `### ⚡ Complete Step-by-Step OIC Gen 3 & Oracle Fusion Blueprint
+*(Running locally in Offline Expert Mode — zero API key required)*
+
+1. **Step 1 — Integration Pattern & Trigger:**
+   - **Real-Time (<2s):** App-Driven REST Trigger with OAuth2 JWT + Idempotency Key in ATP.
+   - **Bulk Batch:** Scheduled Orchestration → SFTP → Stage File → FBDI \`importBulkData\` + ESS Callback.
+2. **Step 2 — DVM Lookup & XSLT Transformation:**
+   - Map source Company/Entity codes via OIC Lookup (\`GL_ACCESS_SETS_MAP\`).
+   - Normalize booleans (\`true/false\` → \`'Y'/'N'\`) and ISO dates (\`YYYY-MM-DD\`).
+3. **Step 3 — Fusion Cloud Adapter Invoke & Scope Fault Handler:**
+   - Wrap every Fusion REST (\`fscmRestApi\`, \`scmRestApi\`, \`hcmRestApi\`) or SOAP call inside a dedicated **Scope**.
+   - On fault, log exact payload + \`errorCode\` to ATP error queue and send actionable notification.
+4. **Step 4 — Standard Oracle Fusion Cloud Tables (Zero EBS Hallucinations):**
+   - **Suppliers:** \`POZ_SUPPLIERS\` → \`HZ_PARTIES\` (join on \`PARTY_ID\`)
+   - **AP:** \`AP_INVOICES_ALL\`, \`AP_INVOICE_LINES_ALL\`, \`AP_INVOICE_DISTRIBUTIONS_ALL\`
+   - **XLA → GL:** Join \`XLA_AE_LINES\` to \`GL_IMPORT_REFERENCES\` on **BOTH** \`GL_SL_LINK_ID\` AND \`GL_SL_LINK_TABLE\`
+   - **HCM:** Filter \`TRUNC(SYSDATE) BETWEEN EFFECTIVE_START_DATE AND EFFECTIVE_END_DATE\`
+
+\`\`\`sql
+CREATE TABLE oic_integration_audit (
+  audit_id        NUMBER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+  correlation_id  VARCHAR2(120) NOT NULL,
+  integration_id  VARCHAR2(120) NOT NULL,
+  status_code     VARCHAR2(30)  NOT NULL,
+  http_status     NUMBER(5),
+  error_message   VARCHAR2(4000),
+  created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+\`\`\`
+
+> **Ready for Live Gemini AI too:** Click **Gemini Engine & Key** (bottom-left) to add a free Google AI Studio key anytime for live screenshot vision, `.zip`/`.iar` deep audits, and web-grounded answers.`;
+      }
+      async function generateBlueprintImage(promptText, isGeneralImage = false) {
+        const apiKey = getApiKey();
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=${apiKey}`;
+        const fullPrompt = isGeneralImage
+          ? promptText
+          : `Create a crisp, ultra-clean dark-mode enterprise technical architecture diagram blueprint for Oracle Integration Cloud (OIC Gen 3) and Oracle Fusion Cloud ERP with clear legible labels, glowing cyan data flow arrows, REST/SOAP/ATP/ESS nodes, and clean typography for: ${promptText}`;
+
+        const payload = {
+          contents: [{ role: 'user', parts: [{ text: fullPrompt }] }],
+          generationConfig: {
+            responseModalities: ['IMAGE'],
+            imageConfig: { aspectRatio: '16:9' },
+          },
+        };
+
+        const res = await fetchWithBackoff(
+          url,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          },
+          2
+        );
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data?.error?.message || `Blueprint API error (${res.status})`);
+        }
+        const part = data?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData);
+        if (!part?.inlineData?.data) {
+          throw new Error('No blueprint image was returned.');
+        }
+        return `data:${part.inlineData.mimeType || 'image/png'};base64,${part.inlineData.data}`;
+      }
+
+      /* -------------------------------------------------------------------
+         9. MARKDOWN + CODE CARD + CLAUDE ARTIFACT RENDERER
+      ------------------------------------------------------------------- */
+      function registerArtifact(artifact) {
+        artifacts.push(artifact);
+        activeArtifactIndex = artifacts.length - 1;
+        artifactCountBadge.textContent = String(artifacts.length);
+        renderArtifactDrawer();
+        return activeArtifactIndex;
+      }
+
+      function openArtifactDrawer(index) {
+        if (typeof index === 'number' && artifacts[index]) {
+          activeArtifactIndex = index;
+        }
+        artifactPanel.classList.remove('hidden', 'w-0');
+        artifactPanel.classList.add('flex', 'w-full', 'xl:w-[440px]', 'fixed', 'xl:static', 'inset-0', 'xl:inset-auto', 'z-40');
+        renderArtifactDrawer();
+      }
+
+      function closeArtifactDrawer() {
+        artifactPanel.classList.add('w-0');
+        artifactPanel.classList.remove('w-full', 'xl:w-[440px]', 'fixed', 'inset-0', 'z-40');
+        if (window.innerWidth < 1280) artifactPanel.classList.add('hidden');
+      }
+
+      function renderArtifactDrawer() {
+        artifactCountBadge.textContent = String(artifacts.length);
+        if (!artifacts.length || activeArtifactIndex < 0) {
+          artifactTitle.textContent = 'No Artifacts Yet';
+          artifactTabs.innerHTML = '';
+          artifactBody.innerHTML =
+            '<div class="text-slate-500 text-xs">Generated SQL scripts, XSLT mappings, XML/JSON payloads, and Blueprint PNGs appear here for side-by-side inspection and 1-click download.</div>';
+          return;
+        }
+
+        const current = artifacts[activeArtifactIndex];
+        artifactTitle.textContent = current.filename || current.title;
+
+        artifactTabs.innerHTML = artifacts
+          .map(
+            (art, idx) => `
+          <button type="button" data-art-tab="${idx}" class="px-2.5 py-1 rounded-lg font-mono text-[10px] whitespace-nowrap transition-all ${
+            idx === activeArtifactIndex
+              ? 'bg-sky-500/20 border border-sky-400/50 text-sky-200'
+              : 'bg-white/5 border border-transparent text-slate-400 hover:text-slate-200'
+          }">${escapeHtml(art.filename || art.title)}</button>`
+          )
+          .join('');
+
+        artifactTabs.querySelectorAll('[data-art-tab]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activeArtifactIndex = Number(btn.dataset.artTab);
+            audio.playClick();
+            renderArtifactDrawer();
+          });
+        });
+
+        if (current.type === 'image') {
+          artifactBody.innerHTML = `
+            <div class="space-y-3">
+              <img src="${current.content}" alt="${escapeHtml(current.title)}" class="w-full rounded-xl border border-slate-700 shadow-lg" />
+              <div class="text-[11px] text-slate-400">${escapeHtml(current.title)}</div>
+            </div>`;
+        } else {
+          artifactBody.innerHTML = `<pre class="whitespace-pre-wrap break-words leading-relaxed text-sky-100">${escapeHtml(current.content)}</pre>`;
+        }
+      }
+
+      function renderMarkdownToHtml(md, collectArtifacts = false) {
+        const codeBlocks = [];
+        let text = String(md || '').replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+          const idx = codeBlocks.length;
+          codeBlocks.push({ lang: lang || 'code', code: code.trimEnd() });
+          return `@@CODEBLOCK_${idx}@@`;
+        });
+
+        text = escapeHtml(text);
+
+        // Headings
+        text = text.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+        text = text.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+        text = text.replace(/^# (.+)$/gm, '<h1>$1</h1>');
+
+        // Blockquotes
+        text = text.replace(/^&gt; (.+)$/gm, '<blockquote>$1</blockquote>');
+
+        // Bold & Inline code
+        text = text.replace(/\*\*(.+?)\*\*/g, '<strong class="text-white font-semibold">$1</strong>');
+        text = text.replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
+
+        // Bullet lists
+        text = text.replace(/(?:^|\n)((?:[-*] .+(?:\n|$))+)/g, (_, block) => {
+          const items = block
+            .trim()
+            .split('\n')
+            .map((line) => `<li>${line.replace(/^[-*] /, '')}</li>`)
+            .join('');
+          return `\n<ul>${items}</ul>\n`;
+        });
+
+        // Numbered lists
+        text = text.replace(/(?:^|\n)((?:\d+\. .+(?:\n|$))+)/g, (_, block) => {
+          const items = block
+            .trim()
+            .split('\n')
+            .map((line) => `<li>${line.replace(/^\d+\. /, '')}</li>`)
+            .join('');
+          return `\n<ol>${items}</ol>\n`;
+        });
+
+        // Paragraphs
+        const chunks = text.split(/\n{2,}/).map((p) => {
+          const t = p.trim();
+          if (!t) return '';
+          if (/^<(h[1-3]|ul|ol|blockquote)|^@@CODEBLOCK_/.test(t)) return t;
+          return `<p>${t.replace(/\n/g, '<br />')}</p>`;
+        });
+        let html = chunks.join('\n');
+
+        // Inject rich interactive code blocks
+        codeBlocks.forEach((cb, idx) => {
+          const ext = extForLang(cb.lang);
+          const filename = `oic_${cb.lang.toLowerCase() || 'code'}_${idx + 1}.${ext}`;
+          let artIdx = -1;
+          if (collectArtifacts) {
+            artIdx = registerArtifact({
+              type: 'code',
+              lang: cb.lang,
+              title: `${cb.lang.toUpperCase()} Output`,
+              filename,
+              content: cb.code,
+            });
+          }
+          const encodedCode = encodeURIComponent(cb.code);
+          const blockHtml = `
+            <div class="my-3 rounded-2xl overflow-hidden border border-slate-700/90 bg-slate-950/95 shadow-lg">
+              <div class="flex items-center justify-between px-3.5 py-2 bg-slate-900/95 border-b border-slate-800">
+                <span class="font-mono text-[10px] uppercase tracking-wider text-sky-300">${escapeHtml(cb.lang || 'code')} • ${escapeHtml(filename)}</span>
+                <div class="flex items-center gap-1.5">
+                  ${
+                    artIdx >= 0
+                      ? `<button type="button" data-open-art="${artIdx}" class="px-2 py-0.5 rounded-md bg-sky-500/15 hover:bg-sky-500/30 border border-sky-400/35 font-mono text-[10px] text-sky-200">Inspect</button>`
+                      : ''
+                  }
+                  <button type="button" data-copy-code="${encodedCode}" class="px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/15 font-mono text-[10px] text-slate-200">Copy</button>
+                  ${
+                    ext === 'sql'
+                      ? `<button type="button" data-verify-sql="${encodedCode}" class="px-2 py-0.5 rounded-md bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 font-mono text-[10px] text-amber-200">✓ Verify &amp; Fix SQL</button>`
+                      : ''
+                  }
+                  <button type="button" data-dl-code="${encodedCode}" data-dl-name="${escapeHtml(filename)}" class="px-2 py-0.5 rounded-md bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/35 font-mono text-[10px] text-emerald-200">↓ .${ext}</button>
+                </div>
+              </div>
+              <pre class="p-3.5 overflow-x-auto slim-scroll font-mono text-xs text-sky-100 leading-relaxed"><code>${escapeHtml(cb.code)}</code></pre>
+            </div>`;
+          html = html.replace(`@@CODEBLOCK_${idx}@@`, blockHtml);
+        });
+
+        return html;
+      }
+
+      /* -------------------------------------------------------------------
+         10. CHAT MANAGEMENT & RENDERING
+      ------------------------------------------------------------------- */
+      function getActiveChat() {
+        let chat = chats.find((c) => c.id === activeChatId);
+        if (!chat) {
+          chat = {
+            id: 'chat_' + Date.now(),
+            title: 'New OIC / SQL Session',
+            createdAt: Date.now(),
+            messages: [],
+          };
+          chats.unshift(chat);
+          activeChatId = chat.id;
+          saveChats();
+        }
+        return chat;
+      }
+
+      function createNewChat() {
+        audio.playClick();
+        const chat = {
+          id: 'chat_' + Date.now(),
+          title: 'New OIC / SQL Session',
+          createdAt: Date.now(),
+          messages: [],
+        };
+        chats.unshift(chat);
+        activeChatId = chat.id;
+        saveChats();
+        switchView('chat');
+        renderChatHistory();
+        renderActiveChat();
+        chatInput.focus();
+      }
+
+      function renderChatHistory() {
+        if (!chats.length) {
+          chatHistoryList.innerHTML =
+            '<div class="px-2 py-3 text-xs text-slate-500">No saved conversations yet.</div>';
+          return;
+        }
+        chatHistoryList.innerHTML = chats
+          .map(
+            (c) => `
+          <div class="group flex items-center justify-between gap-1 px-2.5 py-2 rounded-xl cursor-pointer transition-all ${
+            c.id === activeChatId
+              ? 'bg-sky-500/15 border border-sky-400/35 text-sky-100'
+              : 'hover:bg-white/5 border border-transparent text-slate-300'
+          }" data-select-chat="${c.id}">
+            <span class="text-xs truncate flex-1">${escapeHtml(c.title)}</span>
+            <button type="button" data-delete-chat="${c.id}" class="opacity-0 group-hover:opacity-100 p-1 text-slate-500 hover:text-rose-400 text-[10px]" aria-label="Delete chat">✕</button>
+          </div>`
+          )
+          .join('');
+
+        chatHistoryList.querySelectorAll('[data-select-chat]').forEach((el) => {
+          el.addEventListener('click', (e) => {
+            if (e.target.closest('[data-delete-chat]')) return;
+            activeChatId = el.dataset.selectChat;
+            audio.playClick();
+            switchView('chat');
+            renderChatHistory();
+            renderActiveChat();
+            closeMobileSidebar();
+          });
+        });
+
+        chatHistoryList.querySelectorAll('[data-delete-chat]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const id = btn.dataset.deleteChat;
+            chats = chats.filter((c) => c.id !== id);
+            if (activeChatId === id) activeChatId = chats[0]?.id || null;
+            saveChats();
+            renderChatHistory();
+            renderActiveChat();
+          });
+        });
+      }
+
+      const STARTER_PROMPTS = [
+        {
+          badge: '🗄️ BIP / Oracle SQL',
+          title: 'Fusion AP → XLA → GL Reconciliation SQL',
+          prompt:
+            'Write a production Oracle Fusion Cloud BI Publisher SQL query joining AP_INVOICES_ALL, AP_INVOICE_DISTRIBUTIONS_ALL, XLA_AE_LINES, and GL_JE_LINES to reconcile posted AP invoices to General Ledger by Ledger, Period, and Supplier, plus an ATP staging table DDL.',
+        },
+        {
+          badge: '📥 FBDI / HDL / ESS',
+          title: 'OIC Gen 3 FBDI Bulk Import + ESS Callback',
+          prompt:
+            'Give me the complete OIC Gen 3 architecture, Stage File schema, importBulkData SOAP/REST payload, ESS job parameters, and AP_INTERFACE_REJECTIONS reconciliation SQL for automating AP Invoice FBDI from SFTP to Fusion ERP.',
+        },
+        {
+          badge: '🚀 Real-Time OIC',
+          title: 'Sub-2s Webhook → OIC Gen 3 → Fusion REST',
+          prompt:
+            'Design a sub-2-second real-time OIC Gen 3 App-Driven integration receiving a Stripe payment webhook, verifying HMAC signature, caching OAuth2 tokens, calling Fusion AR standardReceipts REST API with idempotency, and handling HTTP 400/401/504 faults.',
+        },
+        {
+          badge: '🖼️ Blueprint Pic',
+          title: 'Generate OIC + Fusion Technical Blueprint',
+          prompt:
+            '__BLUEPRINT__Complete Oracle Fusion Cloud Technical and OIC Gen 3 Enterprise Architecture connecting External Webhooks, SFTP FBDI, OIC Orchestration, ATP Autonomous Database, BI Publisher, VBCS Redwood Apps, and Fusion Cloud ERP/SCM/HCM REST and SOAP APIs',
+        },
+      ];
+
+      function renderActiveChat() {
+        const chat = getActiveChat();
+        if (!chat.messages.length) {
+          chatContainer.innerHTML = '';
+          return;
+        }
+
+        chatContainer.innerHTML = chat.messages.map((m, idx) => renderMessageBubble(m, idx)).join('');
+        wireMessageActions();
+        scrollChatToBottom();
+      }
+
+      function renderMessageBubble(m, idx) {
+        if (m.role === 'user') {
+          const attHtml = (m.attachments || []).length
+            ? `<div class="flex flex-wrap gap-1.5 mb-2">
+                ${m.attachments
+                  .map(
+                    (a) => `
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/65 border border-sky-400/30 font-mono text-[10px] text-sky-200">
+                    <span>📎</span>
+                    <span class="truncate max-w-[180px]">${escapeHtml(a.name)}</span>
+                  </span>`
+                  )
+                  .join('')}
+              </div>`
+            : '';
+
+          return `
+            <div class="flex justify-end">
+              <div class="max-w-[88%] sm:max-w-[78%] rounded-3xl rounded-tr-md bg-gradient-to-br from-sky-500/25 to-indigo-500/20 border border-sky-400/35 px-4 py-3 shadow-lg">
+                ${attHtml}
+                <div class="text-sm text-slate-100 whitespace-pre-wrap leading-relaxed">${escapeHtml(m.text)}</div>
+              </div>
+            </div>`;
+        }
+
+        const sourcesHtml = (m.sources || []).length
+          ? `<div class="mt-3 pt-2.5 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5">
+              <span class="font-mono text-[10px] text-emerald-300 uppercase mr-1">Web Grounded:</span>
+              ${m.sources
+                .slice(0, 5)
+                .map(
+                  (s) =>
+                    `<a href="${escapeHtml(s.uri)}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-md bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/30 font-mono text-[10px] text-emerald-200 truncate max-w-[210px]">${escapeHtml(s.title)}</a>`
+                )
+                .join('')}
+            </div>`
+          : '';
+
+        const imageHtml = m.imageUrl
+          ? `<div class="my-3 space-y-2">
+              <img src="${m.imageUrl}" alt="Generated OIC Architecture Blueprint" class="w-full rounded-2xl border border-sky-400/40 shadow-xl" />
+              <div class="flex items-center gap-2">
+                <button type="button" data-dl-img="${m.imageUrl}" class="px-3 py-1.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-mono text-[11px] font-bold">↓ Download Blueprint PNG</button>
+              </div>
+            </div>`
+          : '';
+
+        return `
+          <div class="flex items-start gap-3">
+            <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-500 flex items-center justify-center font-display font-bold text-slate-950 text-[11px] shrink-0 mt-0.5 shadow-[0_0_16px_rgba(56,189,248,0.35)]">
+              AI
+            </div>
+            <div class="flex-1 min-w-0 rounded-3xl rounded-tl-md bg-slate-900/75 border border-slate-800/90 px-4 sm:px-5 py-3.5 shadow-xl">
+              <div class="llm-md text-sm">${m.renderedHtml || renderMarkdownToHtml(m.text, false)}</div>
+              ${imageHtml}
+              ${sourcesHtml}
+              <div class="mt-3 pt-2 border-t border-slate-800/70 flex flex-wrap items-center gap-2">
+                <button type="button" data-speak-msg="${idx}" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-sky-500/20 font-mono text-[10px] text-slate-300 hover:text-sky-200 transition-all">🔊 Speak</button>
+                <button type="button" data-copy-msg="${idx}" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 font-mono text-[10px] text-slate-300 transition-all">Copy Answer</button>
+                <button type="button" data-pdf-msg="${idx}" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/30 border border-indigo-400/35 font-mono text-[10px] text-indigo-200 transition-all">📄 Export PDF</button>
+                <button type="button" data-viz-msg="${idx}" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/30 border border-indigo-400/35 font-mono text-[10px] text-indigo-200 transition-all">🖼️ Visualize Blueprint</button>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      function wireMessageActions() {
+        chatContainer.querySelectorAll('[data-copy-code]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            copyTextToClipboard(decodeURIComponent(btn.dataset.copyCode), 'Code copied to clipboard');
+          });
+        });
+
+        chatContainer.querySelectorAll('[data-dl-code]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            downloadFile(btn.dataset.dlName || 'oic_code.txt', decodeURIComponent(btn.dataset.dlCode), false);
+          });
+        });
+
+        chatContainer.querySelectorAll('[data-verify-sql]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const sqlCode = decodeURIComponent(btn.dataset.verifySql);
+            modeSelect.value = 'sql_template';
+            handleSendMessage(
+              `STRICT ORACLE FUSION SQL AUDIT & FIX:\nCarefully check EVERY table name, column name, join condition, EBS R12 vs Fusion SaaS difference (e.g., POZ_SUPPLIERS vs AP_SUPPLIERS, XLA GL_SL_LINK_ID + GL_SL_LINK_TABLE), GROUP BY clause, and syntax error in this SQL query. List every bug you find and output the 100% corrected, runnable Oracle Fusion Cloud BI Publisher SQL:\n\n\`\`\`sql\n${sqlCode}\n\`\`\``
+            );
+          });
+        });
+
+        chatContainer.querySelectorAll('[data-open-art]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            audio.playClick();
+            openArtifactDrawer(Number(btn.dataset.openArt));
+          });
+        });
+
+        chatContainer.querySelectorAll('[data-dl-img]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            downloadFile(`oic_blueprint_${Date.now()}.png`, btn.dataset.dlImg, true);
+          });
+        });
+
+        const chat = getActiveChat();
+        chatContainer.querySelectorAll('[data-speak-msg]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const msg = chat.messages[Number(btn.dataset.speakMsg)];
+            if (msg?.text) voice.speakText(msg.text);
+          });
+        });
+
+        chatContainer.querySelectorAll('[data-copy-msg]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const msg = chat.messages[Number(btn.dataset.copyMsg)];
+            if (msg?.text) copyTextToClipboard(msg.text, 'Full response copied');
+          });
+        });
+
+        chatContainer.querySelectorAll('[data-pdf-msg]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const msg = chat.messages[Number(btn.dataset.pdfMsg)];
+            if (!msg) return;
+            const imgHtml = msg.imageUrl
+              ? `<img src="${msg.imageUrl}" alt="Generated Blueprint" />`
+              : '';
+            exportAsPdf(
+              chat.title || 'J.A.R.V.I.S. OIC-LLM Response',
+              (msg.renderedHtml || renderMarkdownToHtml(msg.text, false)) + imgHtml
+            );
+          });
+        });
+      }
+
+      function scrollChatToBottom() {
+        chatScrollArea.scrollTop = chatScrollArea.scrollHeight;
+      }
+
+      function setGeneratingState(active) {
+        isGenerating = active;
+        sendBtn.disabled = active;
+        if (active) {
+          stopBtn.classList.remove('hidden');
+        } else {
+          stopBtn.classList.add('hidden');
+        }
+      }
+
+      /* -------------------------------------------------------------------
+         11. SEND MESSAGE & BLUEPRINT IMAGE GENERATION WORKFLOWS
+      ------------------------------------------------------------------- */
+      async function handleSendMessage(overridePrompt = null) {
+        if (isGenerating) return;
+        const prompt = (overridePrompt !== null ? overridePrompt : chatInput.value).trim();
+        if (!prompt && !pendingAttachments.length) return;
+
+        // Smart Intent Detection: automatically create an image via Gemini when requested in chat
+        const wantsImage =
+          !pendingAttachments.length &&
+          /\b(create|generate|draw|make|design|render)\b.{0,28}\b(image|img|pic|picture|photo|logo|poster|diagram|blueprint|infographic|avatar|icon|wallpaper|art)\b/i.test(prompt);
+
+        if (wantsImage) {
+          const isOicDiagram = /\b(oic|oracle|fusion|integration|architecture|diagram|blueprint|flow|sql|erp|fbdi|hdl)\b/i.test(prompt);
+          await handleBlueprintRequest(prompt, !isOicDiagram);
+          return;
+        }
+
+        audio.unlock();
+        audio.playSend();
+
+        const chat = getActiveChat();
+        const atts = pendingAttachments.slice();
+        pendingAttachments = [];
+        renderAttachmentsBar();
+
+        const inlineAttachments = atts
+          .filter((a) => (a.kind === 'image' || a.kind === 'pdf') && a.base64)
+          .map((a) => ({ mimeType: a.mimeType, base64: a.base64 }));
+
+        const extractedContext = atts
+          .filter((a) => a.extractedText)
+          .map((a) => a.extractedText)
+          .join('\n\n');
+
+        const userMsg = {
+          role: 'user',
+          text: prompt || 'Analyze the attached file(s) and provide the exact Oracle Fusion / OIC solution.',
+          attachments: atts.map((a) => ({ name: a.name, kind: a.kind, summary: a.summary })),
+          inlineAttachments,
+          extractedContext,
+        };
+
+        if (!chat.messages.length) {
+          chat.title = (prompt || atts[0]?.name || 'New OIC Session').slice(0, 38);
+        }
+
+        chat.messages.push(userMsg);
+        chatInput.value = '';
+        chatInput.style.height = 'auto';
+        saveChats();
+        renderChatHistory();
+        renderActiveChat();
+
+        const loadingEl = document.createElement('div');
+        loadingEl.className = 'flex items-start gap-3';
+        loadingEl.innerHTML = `
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-500 flex items-center justify-center font-display font-bold text-slate-950 text-[11px] shrink-0 mt-0.5 animate-pulse">AI</div>
+          <div class="flex-1 rounded-3xl rounded-tl-md bg-slate-900/75 border border-sky-400/35 px-5 py-4">
+            <div class="flex items-center gap-2 font-mono text-xs text-sky-200">
+              <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
+              <span class="stream-cursor">Analyzing Oracle Fusion &amp; OIC architecture...</span>
+            </div>
+          </div>`;
+        chatContainer.appendChild(loadingEl);
+        scrollChatToBottom();
+
+        setGeneratingState(true);
+        activeAbortController = new AbortController();
+
+        try {
+          let result;
+          if (!getApiKey()) {
+            const localText = runLocalOracleExpertEngine(
+              userMsg.text + (extractedContext ? '\n' + extractedContext.slice(0, 600) : ''),
+              modeSelect.value
+            );
+            result = { text: localText, sources: [] };
+          } else {
+            result = await callGeminiChat(chat, activeAbortController.signal);
+          }
+
+          loadingEl.remove();
+          const renderedHtml = renderMarkdownToHtml(result.text, true);
+          chat.messages.push({
+            role: 'model',
+            text: result.text,
+            renderedHtml,
+            sources: result.sources || [],
+          });
+          saveChats();
+          renderActiveChat();
+          audio.playReceive();
+        } catch (err) {
+          loadingEl.remove();
+          if (err.name === 'AbortError') {
+            showToast('Generation stopped');
+          } else {
+            audio.playFault();
+            const fallbackText =
+              runLocalOracleExpertEngine(userMsg.text, modeSelect.value) +
+              `\n\n> **Note (Live Gemini Error):** ${err.message}`;
+            chat.messages.push({
+              role: 'model',
+              text: fallbackText,
+              renderedHtml: renderMarkdownToHtml(fallbackText, true),
+            });
+            saveChats();
+            renderActiveChat();
+          }
+        } finally {
+          activeAbortController = null;
+          setGeneratingState(false);
+        }
+      }
+
+      async function handleBlueprintRequest(customPrompt = null, isGeneralImage = false) {
+        if (isGenerating) return;
+        const topic = (customPrompt || chatInput.value || '').trim() ||
+          'Oracle Integration Cloud Gen 3 Real-Time & FBDI Bulk ERP Architecture with Oracle Fusion Cloud, ATP Staging, and Fault Handling';
+
+        audio.unlock();
+        audio.playSend();
+        const chat = getActiveChat();
+
+        if (!chat.messages.length) {
+          chat.title = `${isGeneralImage ? 'Image' : 'Blueprint'}: ${topic.slice(0, 30)}`;
+        }
+        chat.messages.push({
+          role: 'user',
+          text: isGeneralImage ? `🎨 ${topic}` : `🖼️ Generate Architecture Blueprint Diagram: ${topic}`,
+        });
+        chatInput.value = '';
+        renderChatHistory();
+        renderActiveChat();
+
+        const loadingEl = document.createElement('div');
+        loadingEl.className = 'flex items-start gap-3';
+        loadingEl.innerHTML = `
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-400 to-sky-400 flex items-center justify-center font-display font-bold text-slate-950 text-[11px] shrink-0 mt-0.5 animate-pulse">AI</div>
+          <div class="flex-1 rounded-3xl rounded-tl-md bg-slate-900/75 border border-indigo-400/40 px-5 py-4">
+            <div class="flex items-center gap-2 font-mono text-xs text-indigo-200">
+              <span class="w-2 h-2 rounded-full bg-indigo-400 animate-ping"></span>
+              <span>Creating high-resolution image via Gemini 3.1 Flash Image...</span>
+            </div>
+          </div>`;
+        chatContainer.appendChild(loadingEl);
+        scrollChatToBottom();
+        setGeneratingState(true);
+
+        try {
+          const imageUrl = await generateBlueprintImage(topic, isGeneralImage);
+          loadingEl.remove();
+
+          registerArtifact({
+            type: 'image',
+            title: `${isGeneralImage ? 'Image' : 'OIC Blueprint'}: ${topic.slice(0, 50)}`,
+            filename: `${isGeneralImage ? 'gemini_image' : 'oic_blueprint'}_${Date.now()}.png`,
+            content: imageUrl,
+          });
+
+          const caption = `### ${isGeneralImage ? 'Image Created' : 'OIC Architecture Blueprint Generated'}\nHigh-resolution image rendered for: **${topic.slice(0, 140)}**.`;
+          chat.messages.push({
+            role: 'model',
+            text: caption,
+            renderedHtml: renderMarkdownToHtml(caption, false),
+            imageUrl,
+          });
+          saveChats();
+          renderActiveChat();
+          audio.playSuccess();
+        } catch (err) {
+          loadingEl.remove();
+          audio.playFault();
+          const errText = `**Blueprint Generation Error:** ${err.message}`;
+          chat.messages.push({
+            role: 'model',
+            text: errText,
+            renderedHtml: renderMarkdownToHtml(errText, false),
+          });
+          renderActiveChat();
+        } finally {
+          setGeneratingState(false);
+        }
+      }
+
+      /* -------------------------------------------------------------------
+         12. LIVE REAL-TIME OIC INTEGRATION TESTER & AI FAULT AUTO-SOLVER
+      ------------------------------------------------------------------- */
+      const RT_SCENARIOS = {
+        ap_invoice: {
+          method: 'POST',
+          endpoint: '/ic/api/integration/v1/flows/rest/SYNC_AP_INVOICE/1.0/invoices',
+          hops: ['API Gateway', 'OAuth2 Cache', 'OIC Mapper', 'fscmRestApi/invoices', 'ATP Audit'],
+          payload: {
+            InvoiceNumber: 'INV-HYD-2026-8841',
+            InvoiceCurrency: 'USD',
+            InvoiceAmount: 42500.0,
+            InvoiceDate: '2026-12-22',
+            BusinessUnit: 'US1 Business Unit',
+            Supplier: 'Apex Cloud Systems Inc.',
+            SupplierSite: 'APEX_US_HQ',
+            invoiceLines: [
+              { LineNumber: 1, LineAmount: 42500.0, DistributionCombination: '01-000-5110-0000-000' },
+            ],
+          },
+          fault: {
+            httpStatus: 400,
+            code: 'FND-2401 / Invalid DistributionCombination',
+            failedHop: 3,
+            detail:
+              'Fusion fscmRestApi returned 400 Bad Request: Attribute DistributionCombination "01-000-5110-0000-000" violates Cross-Validation Rule CVR_COST_CENTER_REQ for US1 Business Unit.',
+          },
+        },
+        ar_webhook: {
+          method: 'POST',
+          endpoint: '/ic/api/integration/v1/flows/rest/STRIPE_AR_RECEIPT/2.0/webhook',
+          hops: ['HMAC Verify', 'Idempotency ATP', 'OIC Event', 'fscmRestApi/standardReceipts', 'Notify'],
+          payload: {
+            eventId: 'evt_3Q9xK2LkdIwHu7ix',
+            type: 'payment_intent.succeeded',
+            amount: 18900.5,
+            currency: 'USD',
+            receiptMethod: 'STRIPE_WIRE_US',
+            customerAccountNumber: 'CUST-99021',
+            remittanceBankAccount: 'BOFA_USD_001',
+          },
+          fault: {
+            httpStatus: 401,
+            code: 'OAUTH_TOKEN_EXPIRED / 401 Unauthorized',
+            failedHop: 3,
+            detail:
+              'Fusion AR standardReceipts endpoint rejected bearer token (401 Unauthorized) due to stale OAuth2 assertion cache exceeding 3600s TTL.',
+          },
+        },
+        order_sync: {
+          method: 'POST',
+          endpoint: '/ic/api/integration/v1/flows/rest/SCM_ORDER_ATP_CHECK/1.0/orders',
+          hops: ['Edge Proxy', 'OIC Parallel', 'scmRestApi/onhand', 'scmRestApi/salesOrders', 'Callback'],
+          payload: {
+            SourceTransactionNumber: 'ECOM-ORD-77412',
+            BusinessUnitName: 'US1 Business Unit',
+            BuyingPartyName: 'Global Retail Corp',
+            lines: [{ ProductNumber: 'AS54888', OrderedQuantity: 25, OrganizationCode: '002' }],
+          },
+          fault: {
+            httpStatus: 504,
+            code: 'OIC_REST_TIMEOUT / 504 Gateway Timeout',
+            failedHop: 3,
+            detail:
+              'Synchronous call to scmRestApi/salesOrdersForOrderHub timed out after 240s due to synchronous ATP reservation lock contention on OrganizationCode 002.',
+          },
+        },
+        gl_soap: {
+          method: 'POST',
+          endpoint: '/ic/ws/integration/v1/flows/soap/HSBC_GL_JOURNAL_SYNC/1.0/',
+          hops: ['SOAP Trigger', 'XSLT Loop', 'DVM Lookup', 'JournalImportService', 'ESS Polling'],
+          payload: {
+            BatchRef: 'HSBC-GL-2026-1222',
+            SourceEntityCode: 'UK_TREASURY_02',
+            LedgerName: 'SECONDARY_UK_LEDGER',
+            ActiveFlag: true,
+            TotalDebit: 125000.0,
+            TotalCredit: 125000.0,
+          },
+          fault: {
+            httpStatus: 500,
+            code: 'Elements_01 / GL_ACCESS_SETS Mismatch',
+            failedHop: 3,
+            detail:
+              'SOAP Fault Elements_01: Integration user lacks Data Access Set privilege for SECONDARY_UK_LEDGER and SummaryFlag received boolean "true" instead of ERP "Y".',
+          },
+        },
+      };
+
+      function loadTesterScenario() {
+        const key = $('rt-scenario-select').value;
+        const sc = RT_SCENARIOS[key] || RT_SCENARIOS.ap_invoice;
+        $('rt-req-header').textContent = `${sc.method} ${sc.endpoint}`;
+        $('rt-req-payload').value = JSON.stringify(sc.payload, null, 2);
+        $('rt-http-badge').textContent = 'READY';
+        $('rt-http-badge').className = 'px-3 py-1 rounded-full bg-white/10 font-mono text-[11px] text-slate-300';
+        renderTesterHops(sc.hops, -1, false);
+      }
+
+      function renderTesterHops(hops, activeIdx, isFault) {
+        $('rt-hops-grid').innerHTML = hops
+          .map((hop, idx) => {
+            let stateClass = 'bg-slate-900/80 border-slate-800 text-slate-400';
+            let statusText = 'IDLE';
+            if (activeIdx >= 0) {
+              if (isFault && idx === activeIdx) {
+                stateClass = 'bg-rose-500/20 border-rose-400 text-rose-200 shadow-[0_0_20px_rgba(244,63,94,0.25)]';
+                statusText = 'FAULT';
+              } else if (idx < activeIdx || (!isFault && idx <= activeIdx)) {
+                stateClass = 'bg-emerald-500/15 border-emerald-400/60 text-emerald-200';
+                statusText = `${42 + idx * 58}ms OK`;
+              }
+            }
+            return `
+              <div class="rounded-2xl border p-3 transition-all ${stateClass}">
+                <div class="font-mono text-[10px] opacity-75">HOP 0${idx + 1}</div>
+                <div class="font-display font-semibold text-xs text-white mt-0.5 truncate">${hop}</div>
+                <div class="font-mono text-[10px] mt-1">${statusText}</div>
+              </div>`;
+          })
+          .join('');
+      }
+
+      async function runTesterSimulation(injectFault) {
+        const key = $('rt-scenario-select').value;
+        const sc = RT_SCENARIOS[key] || RT_SCENARIOS.ap_invoice;
+        const rawPayload = $('rt-req-payload').value;
+        const outEl = $('rt-res-output');
+        const badge = $('rt-http-badge');
+
+        audio.playSend();
+        outEl.textContent = `[${new Date().toISOString()}] Executing ${sc.method} ${sc.endpoint}...\n`;
+
+        const stopHop = injectFault ? sc.fault.failedHop : sc.hops.length - 1;
+        for (let i = 0; i <= stopHop; i++) {
+          renderTesterHops(sc.hops, i, injectFault && i === stopHop);
+          await new Promise((r) => setTimeout(r, 240));
+        }
+
+        if (injectFault) {
+          audio.playFault();
+          badge.textContent = `HTTP ${sc.fault.httpStatus} FAULT`;
+          badge.className = 'px-3 py-1 rounded-full bg-rose-500/25 border border-rose-400/50 font-mono text-[11px] text-rose-200';
+          const trace = {
+            timestamp: new Date().toISOString(),
+            endpoint: `${sc.method} ${sc.endpoint}`,
+            httpStatus: sc.fault.httpStatus,
+            errorCode: sc.fault.code,
+            failedHop: sc.hops[sc.fault.failedHop],
+            detail: sc.fault.detail,
+            requestPayload: rawPayload,
+          };
+          lastTesterTrace = trace;
+          outEl.textContent = JSON.stringify(trace, null, 2);
+        } else {
+          audio.playSuccess();
+          badge.textContent = 'HTTP 200 OK • 418ms';
+          badge.className = 'px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 font-mono text-[11px] text-emerald-200';
+          const okTrace = {
+            timestamp: new Date().toISOString(),
+            endpoint: `${sc.method} ${sc.endpoint}`,
+            httpStatus: 200,
+            totalLatencyMs: 418,
+            correlationId: `OIC-${Date.now()}`,
+            status: 'SUCCEEDED',
+            fusionResponse: { status: 'POSTED', essRequestId: 9048217 },
+          };
+          lastTesterTrace = okTrace;
+          outEl.textContent = JSON.stringify(okTrace, null, 2);
+        }
+      }
+
+      /* -------------------------------------------------------------------
+         13. VIEW SWITCHING, SIDEBAR, SETTINGS, VOICE DICTATION & EVENTS
+      ------------------------------------------------------------------- */
+      function switchView(view) {
+        currentView = view;
+        const isChat = view === 'chat';
+        $('view-chat').classList.toggle('hidden', !isChat);
+        $('view-tester').classList.toggle('hidden', isChat);
+
+        $('nav-chat-view').className = isChat
+          ? 'w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium bg-sky-500/15 text-sky-200 border border-sky-400/30 transition-all'
+          : 'w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-300 hover:bg-white/5 border border-transparent transition-all';
+
+        $('nav-tester-view').className = !isChat
+          ? 'w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium bg-amber-500/15 text-amber-200 border border-amber-400/35 transition-all'
+          : 'w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-300 hover:bg-white/5 border border-transparent transition-all';
+      }
+
+      function openMobileSidebar() {
+        sidebar.classList.remove('-translate-x-full');
+        sidebarBackdrop.classList.remove('hidden');
+      }
+
+      function closeMobileSidebar() {
+        sidebar.classList.add('-translate-x-full');
+        sidebarBackdrop.classList.add('hidden');
+      }
+
+      function syncToggleButtons() {
+        const searchBtn = $('toggle-search-btn');
+        const sfxBtn = $('toggle-sfx-btn');
+        const voiceBtn = $('toggle-voice-btn');
+
+        searchBtn.textContent = settings.webSearch ? 'Web: ON' : 'Web: OFF';
+        searchBtn.className = settings.webSearch
+          ? 'px-2 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 font-mono text-[10px] font-semibold hover:bg-emerald-500/25 transition-all'
+          : 'px-2 py-2 rounded-xl bg-white/5 border border-slate-700 text-slate-400 font-mono text-[10px] font-semibold hover:bg-white/10 transition-all';
+
+        sfxBtn.textContent = settings.sfxEnabled ? 'SFX: ON' : 'SFX: OFF';
+        sfxBtn.className = settings.sfxEnabled
+          ? 'px-2 py-2 rounded-xl bg-sky-500/15 border border-sky-400/40 text-sky-200 font-mono text-[10px] font-semibold hover:bg-sky-500/25 transition-all'
+          : 'px-2 py-2 rounded-xl bg-white/5 border border-slate-700 text-slate-400 font-mono text-[10px] font-semibold hover:bg-white/10 transition-all';
+
+        voiceBtn.textContent = settings.voiceEnabled ? 'Voice: ON' : 'Voice: OFF';
+        voiceBtn.className = settings.voiceEnabled
+          ? 'px-2 py-2 rounded-xl bg-sky-500/15 border border-sky-400/40 text-sky-200 font-mono text-[10px] font-semibold hover:bg-sky-500/25 transition-all'
+          : 'px-2 py-2 rounded-xl bg-white/5 border border-slate-700 text-slate-400 font-mono text-[10px] font-semibold hover:bg-white/10 transition-all';
+      }
+
+      // Wire Core UI Listeners
+      $('sidebar-open-btn').addEventListener('click', openMobileSidebar);
+      $('sidebar-close-btn').addEventListener('click', closeMobileSidebar);
+      sidebarBackdrop.addEventListener('click', closeMobileSidebar);
+
+      $('new-chat-btn').addEventListener('click', () => {
+        createNewChat();
+        closeMobileSidebar();
+      });
+
+      $('clear-all-chats-btn').addEventListener('click', () => {
+        chats = [];
+        activeChatId = null;
+        saveChats();
+        createNewChat();
+        showToast('Chat history cleared');
+      });
+
+      $('nav-chat-view').addEventListener('click', () => {
+        audio.playClick();
+        switchView('chat');
+        closeMobileSidebar();
+      });
+
+      $('nav-tester-view').addEventListener('click', () => {
+        audio.playClick();
+        switchView('tester');
+        closeMobileSidebar();
+      });
+
+      $('toggle-search-btn').addEventListener('click', () => {
+        settings.webSearch = !settings.webSearch;
+        saveSettings();
+        syncToggleButtons();
+        audio.playClick();
+      });
+
+      $('toggle-sfx-btn').addEventListener('click', () => {
+        settings.sfxEnabled = !settings.sfxEnabled;
+        audio.sfxEnabled = settings.sfxEnabled;
+        saveSettings();
+        syncToggleButtons();
+        if (settings.sfxEnabled) audio.playClick();
+      });
+
+      $('toggle-voice-btn').addEventListener('click', () => {
+        settings.voiceEnabled = !settings.voiceEnabled;
+        audio.voiceEnabled = settings.voiceEnabled;
+        if (!settings.voiceEnabled) voice.stop();
+        saveSettings();
+        syncToggleButtons();
+        audio.playClick();
+      });
+
+      // Artifact Drawer Controls
+      $('artifact-toggle-btn').addEventListener('click', () => {
+        audio.playClick();
+        if (artifactPanel.classList.contains('w-0') || artifactPanel.classList.contains('hidden')) {
+          openArtifactDrawer();
+        } else {
+          closeArtifactDrawer();
+        }
+      });
+      $('artifact-close-btn').addEventListener('click', closeArtifactDrawer);
+      $('artifact-copy-btn').addEventListener('click', () => {
+        const cur = artifacts[activeArtifactIndex];
+        if (!cur) return;
+        copyTextToClipboard(cur.content, `Copied ${cur.filename}`);
+      });
+      $('artifact-pdf-btn').addEventListener('click', () => {
+        const cur = artifacts[activeArtifactIndex];
+        if (!cur) return;
+        const html = cur.type === 'image'
+          ? `<img src="${cur.content}" alt="${escapeHtml(cur.title)}" />`
+          : `<pre><code>${escapeHtml(cur.content)}</code></pre>`;
+        exportAsPdf(cur.filename || cur.title || 'OIC Artifact', html);
+      });
+      $('artifact-download-btn').addEventListener('click', () => {
+        const cur = artifacts[activeArtifactIndex];
+        if (!cur) return;
+        downloadFile(cur.filename || 'artifact.txt', cur.content, cur.type === 'image');
+      });
+
+      // Settings Modal
+      $('open-settings-btn').addEventListener('click', () => {
+        settingsApiKey.value = settings.apiKey || '';
+        settingsModel.value = settings.model || 'gemini-3-flash-preview';
+        settingsModal.classList.remove('hidden');
+        audio.playClick();
+      });
+      $('settings-close-btn').addEventListener('click', () => settingsModal.classList.add('hidden'));
+      $('settings-save-btn').addEventListener('click', () => {
+        settings.apiKey = settingsApiKey.value.trim();
+        settings.model = settingsModel.value;
+        saveSettings();
+        settingsModal.classList.add('hidden');
+        audio.playSuccess();
+        showToast(`Saved settings (${settings.model})`);
+      });
+      $('settings-clear-key-btn').addEventListener('click', () => {
+        settingsApiKey.value = '';
+        settings.apiKey = '';
+        saveSettings();
+        showToast('API key cleared — using runtime key');
+      });
+
+      // Composer Form, Auto-Resize & Attachments
+      chatForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        handleSendMessage();
+      });
+
+      chatInput.addEventListener('input', () => {
+        chatInput.style.height = 'auto';
+        chatInput.style.height = Math.min(chatInput.scrollHeight, 176) + 'px';
+      });
+
+      chatInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          handleSendMessage();
+        }
+      });
+
+      stopBtn.addEventListener('click', () => {
+        if (activeAbortController) activeAbortController.abort();
+      });
+
+      $('attach-file-btn').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => {
+        processUploadedFiles(e.target.files);
+        fileInput.value = '';
+      });
+
+      $('blueprint-btn').addEventListener('click', () => handleBlueprintRequest());
+
+      // Voice Dictation (Web Speech Recognition)
+      $('mic-btn').addEventListener('click', () => {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+          showToast('Voice dictation is not supported in this browser.');
+          return;
+        }
+        try {
+          const rec = new SR();
+          rec.lang = 'en-US';
+          rec.interimResults = false;
+          audio.playClick();
+          showToast('Listening... speak your Oracle Fusion or OIC question.');
+          rec.onresult = (ev) => {
+            const transcript = ev.results?.[0]?.[0]?.transcript || '';
+            if (transcript) {
+              chatInput.value = (chatInput.value ? chatInput.value + ' ' : '') + transcript;
+              chatInput.focus();
+            }
+          };
+          rec.start();
+        } catch {
+          showToast('Could not start microphone.');
+        }
+      });
+
+      // Global Drag & Drop + Clipboard Image Paste
+      let dragDepth = 0;
+      window.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        dragDepth++;
+        dragOverlay.classList.remove('hidden');
+      });
+      window.addEventListener('dragover', (e) => e.preventDefault());
+      window.addEventListener('dragleave', () => {
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) dragOverlay.classList.add('hidden');
+      });
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dragDepth = 0;
+        dragOverlay.classList.add('hidden');
+        if (e.dataTransfer?.files?.length) {
+          processUploadedFiles(e.dataTransfer.files);
+        }
+      });
+
+      window.addEventListener('paste', (e) => {
+        const items = Array.from(e.clipboardData?.items || []);
+        const imageFiles = items
+          .filter((it) => it.type.startsWith('image/'))
+          .map((it) => it.getAsFile())
+          .filter(Boolean);
+        if (imageFiles.length) {
+          processUploadedFiles(imageFiles);
+        }
+      });
+
+      // Live Real-Time OIC Tester Listeners
+      $('rt-scenario-select').addEventListener('change', loadTesterScenario);
+      $('rt-run-ok-btn').addEventListener('click', () => runTesterSimulation(false));
+      $('rt-run-fault-btn').addEventListener('click', () => runTesterSimulation(true));
+      $('rt-copy-res-btn').addEventListener('click', () => {
+        copyTextToClipboard($('rt-res-output').textContent, 'Trace copied');
+      });
+      $('rt-solve-ai-btn').addEventListener('click', () => {
+        const traceText = lastTesterTrace
+          ? JSON.stringify(lastTesterTrace, null, 2)
+          : $('rt-req-payload').value;
+        switchView('chat');
+        modeSelect.value = 'realtime';
+        handleSendMessage(
+          `Analyze and completely fix this live OIC Real-Time Integration execution trace. Provide the corrected payload, OIC fault handler, XSLT/DVM fix, and Fusion REST/SOAP remediation:\n\n\`\`\`json\n${traceText}\n\`\`\``
+        );
+      });
+
+      // Global Keyboard Shortcuts
+      window.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          createNewChat();
+        }
+        if (e.key === 'Escape') {
+          settingsModal.classList.add('hidden');
+          closeMobileSidebar();
+        }
+      });
+
+      // Boot on Window Load
+      window.addEventListener('load', () => {
+        initCosmicStarkCanvas();
+        initJarvisNeuralOrb();
+        syncToggleButtons();
+        renderChatHistory();
+        renderActiveChat();
+        renderArtifactDrawer();
+        loadTesterScenario();
+        // Silently pre-load studio-quality Gemini TTS baritone welcome voice
+        voice.preloadWelcome();
+      });
+    })();
+  </script>
+</body>
+</html>
